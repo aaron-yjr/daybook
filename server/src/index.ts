@@ -12,14 +12,43 @@ import {
     reopenTasks,
     updateTask
 } from "@/server/src/tasks-repo";
+import { applyChanges, listProjects } from "./changes-repo";
+import { Changes } from "./validate-changes";
 import { z } from "zod";
 
 const app = express();
+
+// CORS: the browser only lets the page on FRONTEND_ORIGIN read our responses if we say so.
+// For a JSON POST it first sends an OPTIONS "preflight" asking permission, answered here.
+const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN ?? "http://localhost:3000";
+app.use((req, res, next) => {
+    res.setHeader("Access-Control-Allow-Origin", FRONTEND_ORIGIN);
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    if (req.method === "OPTIONS") {
+        res.sendStatus(204);
+        return;
+    }
+    next();
+});
+
 app.use(express.json());
 
 app.get("/health/db", async (req, res) => {
     await pool.query("SELECT 1");
     send(res, {ok: true});
+});
+
+app.get("/projects", async (req, res) => {
+    send(res, await listProjects());
+});
+
+// The frontend's sync route: it sends the rows each action changed (see app/lib/mutations.ts),
+// and they're written in one transaction. 204 = done, nothing to send back.
+app.post("/changes", async (req, res) => {
+    const changes = parseBody(Changes, req.body);
+    await applyChanges(changes);
+    res.sendStatus(204);
 });
 
 app.param("id", (req, res, next, id) => {
