@@ -326,14 +326,14 @@ A step-by-step path from "Express hello world" to a real backend for Daybook. Ea
 - **Volume**: where the container keeps its data, so it survives the container being removed. Without one, `docker compose down` throws your data away (the Stage 7 problem again).
 
 **Do it**
-- [ ] Install Docker Desktop (`brew install --cask docker`) and open it once. Check with `docker --version`.
+- [x] Install Docker Desktop (`brew install --cask docker`) and open it once. Check with `docker --version`.
 - [ ] Write `docker-compose.yml` with one `postgres:17` service: a password, `POSTGRES_DB: daybook_dev`, ports `"5433:5432"` and a named volume.
-- [ ] `docker compose up -d`, then `docker compose ps` and `docker compose logs`.
-- [ ] Connect with `psql postgres://postgres:<password>@localhost:5433/daybook_dev` and see that it's empty.
-- [ ] Run your migrations against it, so the same files build the same schema.
-- [ ] Point `DATABASE_URL` in `server/.env` at port 5433 and restart the server. Nothing else in the code should change.
-- [ ] `docker compose down` then `up -d`: your tasks are still there. Then learn what `down -v` does, and why to be careful with it.
-- [ ] Decide which Postgres you'll use day to day, and stop the other (`brew services stop postgresql@17` or `docker compose stop`).
+- [x] `docker compose up -d`, then `docker compose ps` and `docker compose logs`.
+- [x] Connect with `psql postgres://postgres:<password>@localhost:5433/daybook_dev` and see that it's empty.
+- [x] Run your migrations against it, so the same files build the same schema.
+- [x] Point `DATABASE_URL` in `server/.env` at port 5433 and restart the server. Nothing else in the code should change.
+- [x] `docker compose down` then `up -d`: your tasks are still there. Then learn what `down -v` does, and why to be careful with it.
+- [x] Decide which Postgres you'll use day to day, and stop the other (`brew services stop postgresql@17` or `docker compose stop`).
 
 **You're done when:** the API works against Postgres in Docker with only `.env` changed, and your data survives `docker compose down` / `up`.
 

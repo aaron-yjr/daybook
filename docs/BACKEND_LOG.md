@@ -113,3 +113,9 @@
 - Need revisiting: transactions with a pool client; subqueries.
 - Leftovers: `/health/db` still has `SELECT 1` in `index.ts` (Stage 12's "no SQL in routes"); `project_id`/`parent_id` in `TaskInput` are `z.string()`, so a non-UUID or unknown id in the body → 500 (22P02 / 23503).
 - Next: Stage 13b (Postgres in Docker).
+
+## 2026-12-02: Stage 13b
+- Done: Docker Desktop installed (the brew cask needs `sudo`, so it had to run in a real terminal, not `!`). `server/docker-compose.yml`: one `postgres:17` service, `POSTGRES_DB: daybook_dev`, ports `"5433:5432"`, named volume `pgdata`. `docker compose up -d` / `ps` / `logs` → ready. psql to port 5433 → empty; `DATABASE_URL=... yarn migrate` (inline env var beats `--env-file`) built the schema. `.env` now points at 5433, no code changed, so `GET /tasks` → `[]` (a different database). A POSTed task survived `down` + `up -d`. Homebrew Postgres stopped; Docker is the day-to-day database. **Stage 13b complete.**
+- Concepts that clicked: image vs container vs volume; port mapping (only one program per port; Postgres inside the box still thinks it's on 5432); `down` keeps volumes, `down -v` deletes data; the same migration files rebuild any database.
+- Gotchas: `!` must be the very first character of the message; my `cd` to the repo root broke `yarn migrate` again (run backend commands from `server/`); Docker Desktop must be open for the database to run.
+- Next: Stage 14 (connect the frontend to the API). `docker-compose.yml` not committed yet.
