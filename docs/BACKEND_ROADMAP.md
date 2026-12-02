@@ -231,10 +231,10 @@ A step-by-step path from "Express hello world" to a real backend for Daybook. Ea
 - **`timestamptz` vs `date`**: an exact moment in time (`created_at`) vs a calendar day (`due_date`).
 
 **Do it**
-- [ ] Map each field of `Task` (`app/lib/tasks.ts`) to a column type.
-- [ ] Decide which columns are `NOT NULL` and which have defaults.
-- [ ] Write the `CREATE TABLE` statements and run them in `psql`.
-- [ ] Ask Claude to review your schema.
+- [x] Map each field of `Task` (`app/lib/tasks.ts`) to a column type.
+- [x] Decide which columns are `NOT NULL` and which have defaults.
+- [x] Write the `CREATE TABLE` statements and run them in `psql`.
+- [x] Ask Claude to review your schema.
 
 **You're done when:** you can insert a task row that matches the `Task` type exactly.
 
@@ -250,9 +250,9 @@ A step-by-step path from "Express hello world" to a real backend for Daybook. Ea
 - **Migration table**: a small table that remembers which migrations have already run.
 
 **Do it**
-- [ ] Move your `CREATE TABLE` statements into `server/migrations/001_init.sql`.
-- [ ] Write (or ask for help with) a small script that runs the migrations that haven't run yet.
-- [ ] Drop the database, recreate it and run your migrations.
+- [x] Move your `CREATE TABLE` statements into `server/migrations/001_init.sql`.
+- [x] Write (or ask for help with) a small script that runs the migrations that haven't run yet.
+- [x] Drop the database, recreate it and run your migrations.
 
 **You're done when:** a fresh database gets the full schema from one command.
 
@@ -271,10 +271,10 @@ A step-by-step path from "Express hello world" to a real backend for Daybook. Ea
 - **`async` / `await`**: database calls take time, so they return Promises.
 
 **Do it**
-- [ ] `cd server && yarn add pg && yarn add -D @types/pg`
-- [ ] Create `server/.env` with `DATABASE_URL=postgres://localhost/daybook_dev`, and add it to `.gitignore`.
-- [ ] Create `server/src/db.ts` that exports a `Pool`.
-- [ ] Add a test route `GET /health/db` that runs `SELECT 1`.
+- [x] `cd server && yarn add pg && yarn add -D @types/pg`
+- [x] Create `server/.env` with `DATABASE_URL=postgres://localhost/daybook_dev`, and add it to `.gitignore`.
+- [x] Create `server/src/db.ts` that exports a `Pool`.
+- [x] Add a test route `GET /health/db` that runs `SELECT 1`.
 
 **You're done when:** `/health/db` responds OK, and it fails clearly when Postgres is stopped.
 
@@ -289,8 +289,8 @@ A step-by-step path from "Express hello world" to a real backend for Daybook. Ea
 - **Repository**: a module of functions like `listTasks()`, `getTask(id)`, `createTask(data)`.
 
 **Do it**
-- [ ] Create `server/src/tasks-repo.ts`.
-- [ ] Write `listTasks()` and `getTask(id)` with parameterized SQL.
+- [x] Create `server/src/tasks-repo.ts`.
+- [x] Write `listTasks()` and `getTask(id)` with parameterized SQL.
 
 **You're done when:** your route files contain no SQL.
 
@@ -301,14 +301,41 @@ A step-by-step path from "Express hello world" to a real backend for Daybook. Ea
 **Goal:** Make the real routes use Postgres, one at a time.
 
 **Do it**
-- [ ] `GET /tasks`: use `listTasks()` (live tasks only, ordered by `created_at`).
-- [ ] `GET /tasks/:id`: use `getTask()` and keep the 404.
-- [ ] `POST /tasks`: `INSERT ... RETURNING *`.
-- [ ] `PUT /tasks/:id`: `UPDATE ... RETURNING *`.
-- [ ] `DELETE /tasks/:id`: soft delete with `UPDATE ... SET deleted_at = now()`.
-- [ ] Delete the fake `tasks` array.
+- [x] `GET /tasks`: use `listTasks()` (live tasks only, ordered by `created_at`).
+- [x] `GET /tasks/:id`: use `getTask()` and keep the 404.
+- [x] `POST /tasks`: `INSERT ... RETURNING *`.
+- [x] `PUT /tasks/:id`: `UPDATE ... RETURNING *`.
+- [x] `DELETE /tasks/:id`: soft delete with `UPDATE ... SET deleted_at = now()`.
+- [x] `POST /tasks/:id/complete`: one `UPDATE` that completes the task and its open subtasks.
+- [x] `POST /tasks/:id/reopen`: two `UPDATE`s (the task + subtasks, then the parent) inside one transaction (`BEGIN`/`COMMIT` on a single pool client).
+- [x] Delete the fake `tasks` array.
 
 **You're done when:** you can restart the server and your tasks are still there.
+
+---
+
+## Stage 13b: Run Postgres in Docker
+
+**Goal:** Run the same database in a container defined by a file in the repo, and see that the app only needs a new `DATABASE_URL`.
+
+**Concepts to learn**
+- **Container**: a program running in its own sealed box with everything it needs, the same on every machine.
+- **Image**: the recipe a container starts from, e.g. `postgres:17`. Pinning the version means everyone runs the same Postgres.
+- **`docker-compose.yml`**: a file that describes the containers a project needs. It's committed to git, so a teammate runs one command and gets the same setup.
+- **Port mapping** (`"5433:5432"`): your Mac's port 5433 leads to port 5432 inside the container. Homebrew's Postgres already uses 5432 on your Mac.
+- **Volume**: where the container keeps its data, so it survives the container being removed. Without one, `docker compose down` throws your data away (the Stage 7 problem again).
+
+**Do it**
+- [ ] Install Docker Desktop (`brew install --cask docker`) and open it once. Check with `docker --version`.
+- [ ] Write `docker-compose.yml` with one `postgres:17` service: a password, `POSTGRES_DB: daybook_dev`, ports `"5433:5432"` and a named volume.
+- [ ] `docker compose up -d`, then `docker compose ps` and `docker compose logs`.
+- [ ] Connect with `psql postgres://postgres:<password>@localhost:5433/daybook_dev` and see that it's empty.
+- [ ] Run your migrations against it, so the same files build the same schema.
+- [ ] Point `DATABASE_URL` in `server/.env` at port 5433 and restart the server. Nothing else in the code should change.
+- [ ] `docker compose down` then `up -d`: your tasks are still there. Then learn what `down -v` does, and why to be careful with it.
+- [ ] Decide which Postgres you'll use day to day, and stop the other (`brew services stop postgresql@17` or `docker compose stop`).
+
+**You're done when:** the API works against Postgres in Docker with only `.env` changed, and your data survives `docker compose down` / `up`.
 
 ---
 
