@@ -4,9 +4,15 @@ import { Task } from "@/app/lib/tasks";
 import { parseBody, TaskInput } from "./validate-task";
 import { HttpError } from "./http-error";
 import { send } from "@/server/src/send";
+import { pool } from "./db"
 
 const app = express();
 app.use(express.json());
+
+app.get("/health/db", async (req, res) => {
+    await pool.query("SELECT 1");
+    send(res, { ok: true});
+});
 
 let tasks: Task[] = [
     {
