@@ -1,48 +1,184 @@
-import express from "express";
-import { Task } from "@/app/lib/tasks";
+import express, { type ErrorRequestHandler } from "express";
+import { parseBody, TaskInput } from "./validate-task";
+import { HttpError } from "./http-error";
+import { send } from "@/server/src/send";
+import { pool } from "./db"
+import {
+    completeTask,
+    createTask,
+    deleteTask,
+    getTask,
+    listTasks,
+    reopenTasks,
+    updateTask
+} from "@/server/src/tasks-repo";
+import { applyChanges, listProjects } from "./changes-repo";
+import { Changes } from "./validate-changes";
+import { z } from "zod";
 
 const app = express();
+
+// CORS: the browser only lets the page on FRONTEND_ORIGIN read our responses if we say so.
+// For a JSON POST it first sends an OPTIONS "preflight" asking permission, answered here.
+const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN ?? "http://localhost:3000";
+app.use((req, res, next) => {
+    res.setHeader("Access-Control-Allow-Origin", FRONTEND_ORIGIN);
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    if (req.method === "OPTIONS") {
+        res.sendStatus(204);
+        return;
+    }
+    next();
+});
+
 app.use(express.json());
 
-const tasks: Task[] = [
-    {
-        id: "1",
-        title: "First task",
-        description: "",
-        project_id: null,
-        due_date: "2026-10-21",
-        priority: 4,
-        recurrence: null,
-        parent_id: null,
-        completed_at: null,
-        created_at: "2026-10-20T09:00:00.000Z",
-        updated_at: "2026-10-20T09:00:00.000Z",
-        deleted_at: null,
-    },
-    {
-        id: "2",
-        title: "Second task",
-        description: "Already finished",
-        project_id: null,
-        due_date: null,
-        priority: 1,
-        recurrence: null,
-        parent_id: null,
-        completed_at: "2026-10-21T08:30:00.000Z",
-        created_at: "2026-10-19T14:00:00.000Z",
-        updated_at: "2026-10-21T08:30:00.000Z",
-        deleted_at: null,
-    },
-];
-
-app.get("/tasks", (req, res) => {
-    res.json({ data: tasks});
+app.get("/health/db", async (req, res) => {
+    await pool.query("SELECT 1");
+    send(res, {ok: true});
 });
 
-app.get("/tasks/:id", (req, res) => {
-    const task = tasks.find(({ id }) => id === req.params.id);
-    res.json({ data: task });
+app.get("/projects", async (req, res) => {
+    send(res, await listProjects());
 });
+
+// The frontend's sync route: it sends the rows each action changed (see app/lib/mutations.ts),
+// and they're written in one transaction. 204 = done, nothing to send back.
+app.post("/changes", async (req, res) => {
+    const changes = parseBody(Changes, req.body);
+    await applyChanges(changes);
+    res.sendStatus(204);
+});
+
+app.param("id", (req, res, next, id) => {
+    // if id isn't a valid UUID → throw a 404
+    if (!z.uuid().safeParse(id).success) {
+        throw new HttpError(404, "Task not found");
+    }
+    next();
+});
+
+app.get("/tasks", async (req, res) => {
+    const tasks = await listTasks();
+    send(res, tasks);
+});
+
+app.get("/tasks/:id", async (req, res) => {
+    const task = await getTask(req.params.id);
+    if (!task || task.deleted_at) {
+        throw new HttpError(404, "Task not found");
+    }
+    send(res, task);
+});
+
+app.post("/tasks", async (req, res) => {
+    // Shape check: throws a 400 with per-field errors if the body is wrong.
+    const sanitisedTask = parseBody(TaskInput, req.body);
+
+    // Data rule: a parent must exist, not be deleted, and be top-level (subtasks are one level deep).
+    if (sanitisedTask.parent_id !== null) {
+        const parent = await getTask(sanitisedTask.parent_id);
+        if (!parent || parent.parent_id !== null) {
+            throw new HttpError(400, "Invalid task", {parent_id: "task with parent_id cannot be found"});
+        }
+    }
+
+    const taskResponse = await createTask(sanitisedTask);
+    send(res, taskResponse, 201);
+})
+
+app.put("/tasks/:id", async (req, res) => {
+    const taskToUpdate = await getTask(req.params.id);
+    if (!taskToUpdate) {
+        throw new HttpError(404, "Task not found");
+    }
+
+    const sanitisedTask = parseBody(TaskInput, req.body);
+
+    if (sanitisedTask.parent_id !== taskToUpdate.parent_id) {
+        throw new HttpError(400, "Invalid task", {parent_id: "can't be changed"});
+    }
+
+    const updatedTask = await updateTask(req.params.id, sanitisedTask);
+    if (!updatedTask) {
+        throw new HttpError(404, "Task not found");
+    }
+
+    send(res, updatedTask);
+});
+
+app.delete("/tasks/:id", async (req, res) => {
+    const taskToDelete = await getTask(req.params.id);
+
+    if (!taskToDelete) {
+        throw new HttpError(404, "Task not found");
+    }
+
+    const deletedTasks = await deleteTask(req.params.id);
+    if (!deletedTasks) {
+        throw new HttpError(404, "Task not found");
+    }
+
+    send(res, deletedTasks, 200);
+});
+
+app.post("/tasks/:id/complete", async (req, res) => {
+    const taskToComplete = await getTask(req.params.id);
+
+    if (!taskToComplete) {
+        throw new HttpError(404, "Task not found");
+    }
+
+    if (taskToComplete.completed_at) {
+        send(res, taskToComplete);
+        return;
+    }
+
+    const completedTasks = await completeTask(req.params.id);
+    if (!completedTasks) {
+        throw new HttpError(404, "Task not found");
+    }
+
+    send(res, completedTasks);
+})
+
+app.post("/tasks/:id/reopen", async (req, res) => {
+    const taskToReopen = await getTask(req.params.id);
+
+    if (!taskToReopen) {
+        throw new HttpError(404, "Task not found");
+    }
+
+    const completedAt = taskToReopen.completed_at;
+
+    if (!completedAt) {
+        send(res, taskToReopen);
+        return;
+    }
+
+    const reopenedTask = await reopenTasks(req.params.id);
+    if (!reopenedTask) {
+        throw new HttpError(404, "Task not found");
+    }
+
+    send(res, reopenedTask);
+})
+
+// Error handler: must come after every route. Express sends anything a route throws here.
+// It has 4 parameters (err, req, res, next); that's how Express knows it's an error handler.
+const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
+    // Cases 1 and 2: errors we threw on purpose. They carry their own status, message and fields.
+    if (err instanceof HttpError) {
+        res.status(err.status).json({error: {message: err.message, fields: err.fields}});
+        return;
+    }
+
+    // Case 3: anything else is a bug in our code.
+    console.error(err);                                                     // for you: the full error in the server terminal
+    res.status(500).json({error: {message: "Something went wrong"}});   // for the client: nothing about our code
+};
+app.use(errorHandler);
 
 app.listen(4000, () => {
     console.log("App listening on port 4000");

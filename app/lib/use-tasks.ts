@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { fetchSnapshot, sendChanges } from "./api";
 import {
   isLive,
-  loadSnapshot,
   localDate,
-  saveSnapshot,
   newId,
   type Snapshot,
   type SubtaskDraft,
@@ -24,52 +23,50 @@ export function useTasks() {
   const [storageError, setStorageError] = useState("");
   const currentData = useRef(data);
   const canSave = useRef(false);
+  // Saves run one at a time, in order: an edit must never reach the server before its create.
+  const saving = useRef<Promise<void>>(Promise.resolve());
   // Deleted tasks stay in the snapshot as tombstones; the app only sees live ones.
   const tasks = useMemo(() => data.tasks.filter(isLive), [data.tasks]);
 
   useEffect(() => {
+    // Strict Mode runs effects twice in development; the first run's result is ignored.
     let cancelled = false;
-    // Defer browser storage until hydration finishes. Strict Mode cancels the first pass.
-    queueMicrotask(() => {
-      if (cancelled) return;
-      try {
-        const loaded = loadSnapshot();
+    fetchSnapshot()
+      .then((loaded) => {
+        if (cancelled) return;
         currentData.current = loaded;
         setData(loaded);
         canSave.current = true;
-        try {
-          saveSnapshot(loaded);
-        } catch {
-          setStorageError(
-            "Your browser could not save your tasks. Changes will only be available in this session.",
-          );
-        }
-      } catch {
+      })
+      .catch(() => {
+        if (cancelled) return;
         setStorageError(
-          "Saved tasks could not be loaded. You can work in this temporary session; your existing saved data will not be overwritten.",
+          "Daybook couldn't reach the server, so your tasks couldn't be loaded. You can work in this temporary session, but nothing will be saved.",
         );
-      }
-      setReady(true);
-    });
+      })
+      .finally(() => {
+        if (!cancelled) setReady(true);
+      });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  // Applies a mutation's changed rows and saves the result.
+  // Applies a mutation's changed rows right away (optimistic), then sends them to the server.
   function commit(changes: Changes) {
     const next = mutations.applyChanges(currentData.current, changes);
     currentData.current = next;
     setData(next);
     if (!canSave.current) return;
-    try {
-      saveSnapshot(next);
-      setStorageError("");
-    } catch {
-      setStorageError(
-        "Your browser could not save these changes. Your tasks are available in this session, but may be lost when you leave.",
+    saving.current = saving.current
+      .then(() => sendChanges(changes))
+      .then(
+        () => setStorageError(""),
+        () =>
+          setStorageError(
+            "Daybook couldn't save your latest changes to the server. They're still here, but may be lost when you reload.",
+          ),
       );
-    }
   }
 
   function saveTask(draft: TaskDraft, id?: string, subtasks?: SubtaskDraft[]) {
