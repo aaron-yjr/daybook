@@ -41,6 +41,10 @@
   --control-pressed: rgba(255, 255, 255, 0.09);
   --destructive: #b3333e;
   --destructive-hover: #ce3c48;
+  --google-button-bg: #131314;
+  --google-button-hover: #1f1f21;
+  --google-button-border: #8e918f;
+  --google-button-text: #e3e3e3;
   --progress-bg: #111215;
   --accent-tint: rgba(94, 106, 210, 0.1);
   --progress-track: rgba(255, 255, 255, 0.12);
@@ -127,6 +131,10 @@
   --control-pressed: #e8e9ed;
   --destructive: #b42332;
   --destructive-hover: #971d2a;
+  --google-button-bg: #ffffff;
+  --google-button-hover: #f2f2f2;
+  --google-button-border: #747775;
+  --google-button-text: #1f1f1f;
   --progress-bg: #ffffff;
   --accent-tint: #eceefe;
   --progress-track: #d6d9e2;

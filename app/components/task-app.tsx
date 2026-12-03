@@ -14,12 +14,14 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpRight,
+  CheckCheck,
   ChevronRight,
   CircleCheck,
   Hash,
   Layers2,
   ListTodo,
   History,
+  LogOut,
   Menu,
   Pencil,
   Plus,
@@ -46,6 +48,8 @@ import {
   type View,
 } from "../lib/tasks";
 import { useTasks } from "../lib/use-tasks";
+import { SIGN_IN_URL } from "../lib/api";
+import { GoogleMark } from "./google-mark";
 import type { ToggleUndo } from "../lib/mutations";
 import { matchesSearch, searchTerms } from "../lib/search";
 import { TaskSearch } from "./task-search";
@@ -690,6 +694,30 @@ export default function TaskApp() {
     },
   };
 
+  if (store.user === null) {
+    return (
+      <main className={styles["sign-in"]}>
+        <div className={styles["sign-in-card"]}>
+          {/* The same brand mark as the sidebar. */}
+          <h1 className={`${sidebarStyles["brand-row"]} ${styles["sign-in-brand"]}`}>
+            <span className={sidebarStyles["brand-symbol"]}>
+              <CheckCheck size={20} strokeWidth={2} />
+            </span>
+            <span className={sidebarStyles["brand-name"]}>
+              daybook<span className={sidebarStyles["brand-dot"]}>.</span>
+            </span>
+          </h1>
+          <p>Sign in to see your tasks.</p>
+          {/* A link, not fetch: the whole page goes to Google and comes back signed in. */}
+          <a className={styles["google-button"]} href={SIGN_IN_URL}>
+            <GoogleMark />
+            Sign in with Google
+          </a>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <div
       className={`${styles["app-shell"]} ${sidebarOpen ? "" : styles["sidebar-collapsed"]}`}
@@ -743,9 +771,20 @@ export default function TaskApp() {
           <div className={styles["header-actions"]}>
             <span className={styles["topbar-right"]}>
               <span className={styles["status-dot"]} />
-              Personal workspace
+              {store.user ? (store.user.name ?? store.user.email) : "Personal workspace"}
             </span>
             <ThemeToggle />
+            {store.user && (
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Sign out"
+                title="Sign out"
+                onClick={() => void store.signOut()}
+              >
+                <LogOut size={17} />
+              </button>
+            )}
           </div>
         </header>
         <main id="main-content" className={styles["main-content"]} tabIndex={-1}>

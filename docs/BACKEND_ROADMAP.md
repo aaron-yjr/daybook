@@ -349,10 +349,10 @@ A step-by-step path from "Express hello world" to a real backend for Daybook. Ea
 - **Loading and error states**: a request takes time and can fail. The UI has to show both.
 
 **Do it**
-- [ ] Allow the frontend's origin with CORS in Express.
-- [ ] Load tasks from `GET /tasks` instead of `localStorage` in `app/lib/use-tasks.ts`.
-- [ ] Send creates, edits, completes and deletes to the matching routes.
-- [ ] Show an error toast when the server is down, instead of breaking.
+- [x] Allow the frontend's origin with CORS in Express.
+- [x] Load tasks from `GET /tasks` instead of `localStorage` in `app/lib/use-tasks.ts`.
+- [x] Send creates, edits, completes and deletes to the matching routes.
+- [x] Show an error toast when the server is down, instead of breaking.
 
 **You're done when:** you add a task in the app, restart the server, refresh, and it's still there.
 
@@ -371,8 +371,9 @@ A step-by-step path from "Express hello world" to a real backend for Daybook. Ea
 - **Scopes**: asking Google only for what you need (sign-in now, read-only calendar later).
 
 **Do it**
-- [ ] Ask Claude to walk you through what happens, step by step, when someone clicks "Sign in with Google".
-- [ ] Decide *where* sign-in lives: **Auth.js in the Next.js app** (what `docs/REQUIREMENTS.md` plans) with Express checking the session, or **sign-in handled by Express** itself. Write down why.
+- [x] Ask Claude to walk you through what happens, step by step, when someone clicks "Sign in with Google".
+- [x] Decide *where* sign-in lives: **Auth.js in the Next.js app** (what `docs/REQUIREMENTS.md` plans) with Express checking the session, or **sign-in handled by Express** itself. Write down why.
+  - **Decision (2026-12-03): B, sign-in handled by Express** (Google OAuth with a small helper like arctic, a `sessions` table in Postgres, an HttpOnly cookie, auth middleware). Why: for learning; I build and can explain every step of the flow myself. Auth.js is now in maintenance mode (Better Auth recommended), and Better Auth inside Express (option C) stays a fallback if this gets too heavy.
 
 **You're done when:** you can draw the sign-in flow (browser → Google → your app → cookie) and explain who checks the cookie on each API request.
 
@@ -388,11 +389,11 @@ A step-by-step path from "Express hello world" to a real backend for Daybook. Ea
 - **Auth middleware**: runs before your routes, reads the session, sets `req.user`, or answers **`401 Unauthorized`**.
 
 **Do it**
-- [ ] Create a Google OAuth client and put its secrets in `.env`.
-- [ ] Add a migration for a `users` table.
-- [ ] Set up sign-in in the place you chose in Stage 15.
-- [ ] Write auth middleware for Express: no valid session → `401`.
-- [ ] Add sign-in and sign-out buttons in the app.
+- [x] Create a Google OAuth client and put its secrets in `.env`.
+- [x] Add a migration for a `users` table.
+- [x] Set up sign-in in the place you chose in Stage 15.
+- [x] Write auth middleware for Express: no valid session → `401`.
+- [x] Add sign-in and sign-out buttons in the app.
 
 **You're done when:** calling `GET /tasks` without signing in gives `401`, and signing in lets you through.
 
@@ -412,6 +413,7 @@ A step-by-step path from "Express hello world" to a real backend for Daybook. Ea
 - [ ] Set `user_id` from `req.user` on create. Never take it from the request body (mass assignment again).
 - [ ] Add `WHERE user_id = $1` to every read, update and delete in the repository.
 - [ ] Test with two Google accounts: neither can see, edit or delete the other's tasks, even by guessing ids.
+- [ ] Guest sign-in: "Try as guest" creates a fresh user with sample tasks and a normal session (POST /auth/guest; `google_id` becomes optional). Each guest gets their own sandbox, and nobody sees anyone else's data.
 
 **You're done when:** the two-account test passes for every route.
 

@@ -14,7 +14,10 @@ import {
 } from "@/server/src/tasks-repo";
 import { applyChanges, listProjects } from "./changes-repo";
 import { Changes } from "./validate-changes";
+import { authRouter, SESSION_COOKIE } from "./auth";
+import cookieParser from "cookie-parser";
 import { z } from "zod";
+import { getSessionUser } from "@/server/src/users-repo";
 
 const app = express();
 
@@ -25,6 +28,8 @@ app.use((req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", FRONTEND_ORIGIN);
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    // Lets the page send its session cookie with fetch (it must also pass credentials: "include").
+    res.setHeader("Access-Control-Allow-Credentials", "true");
     if (req.method === "OPTIONS") {
         res.sendStatus(204);
         return;
@@ -33,11 +38,23 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json());
+app.use(cookieParser());   // fills req.cookies from the Cookie header
+app.use("/auth", authRouter);
 
 app.get("/health/db", async (req, res) => {
     await pool.query("SELECT 1");
     send(res, {ok: true});
 });
+
+app.use(async (req, res, next) => {
+    const sessionId = req.cookies[SESSION_COOKIE];
+    const user = sessionId ? await getSessionUser(sessionId) : undefined;
+    if (!user) {
+        throw new HttpError(401, "Not signed in");
+    }
+    res.locals.user = user;
+    next();
+})
 
 app.get("/projects", async (req, res) => {
     send(res, await listProjects());
