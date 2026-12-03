@@ -6,7 +6,7 @@ import { themeInitScript } from "./lib/theme";
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Daybook — A little more intentional",
+  title: "daybook — A little more intentional",
   description: "A quiet space for your tasks, projects, and daily progress.",
 };
 

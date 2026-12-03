@@ -371,6 +371,56 @@
 .toast-close svg {
   color: inherit;
 }
+.sign-in {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.sign-in-card {
+  width: 100%;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.sign-in-card p {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.sign-in-brand {
+  height: auto;
+  padding: 0;
+  font-size: inherit;
+}
+/* Google's "Sign in with Google" button: their colours, a 1px outline, the G at the start. */
+.google-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid var(--google-button-border);
+  background: var(--google-button-bg);
+  color: var(--google-button-text);
+  font-family: Roboto, var(--font-inter), Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 150ms var(--ease);
+}
+.google-button:hover {
+  background: var(--google-button-hover);
+}
+.google-button:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
 .storage-error {
   font-size: 12px;
   color: var(--warning-text);

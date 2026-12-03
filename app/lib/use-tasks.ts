@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fetchSnapshot, sendChanges } from "./api";
+import {
+  fetchMe,
+  fetchSnapshot,
+  isSignedOut,
+  sendChanges,
+  signOut as apiSignOut,
+  type User,
+} from "./api";
 import {
   isLive,
   localDate,
@@ -21,6 +28,8 @@ export function useTasks() {
   const [data, setData] = useState<Snapshot>(emptySnapshot);
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState("");
+  // undefined while loading, null when nobody is signed in.
+  const [user, setUser] = useState<User | null | undefined>(undefined);
   const currentData = useRef(data);
   const canSave = useRef(false);
   // Saves run one at a time, in order: an edit must never reach the server before its create.
@@ -31,15 +40,23 @@ export function useTasks() {
   useEffect(() => {
     // Strict Mode runs effects twice in development; the first run's result is ignored.
     let cancelled = false;
-    fetchSnapshot()
-      .then((loaded) => {
+    fetchMe()
+      .then(async (me) => {
+        if (cancelled) return;
+        setUser(me);
+        if (!me) return; // the app shows the sign-in screen
+        const loaded = await fetchSnapshot();
         if (cancelled) return;
         currentData.current = loaded;
         setData(loaded);
         canSave.current = true;
       })
-      .catch(() => {
+      .catch((error) => {
         if (cancelled) return;
+        if (isSignedOut(error)) {
+          setUser(null);
+          return;
+        }
         setStorageError(
           "Daybook couldn't reach the server, so your tasks couldn't be loaded. You can work in this temporary session, but nothing will be saved.",
         );
@@ -62,11 +79,32 @@ export function useTasks() {
       .then(() => sendChanges(changes))
       .then(
         () => setStorageError(""),
-        () =>
+        (error) => {
+          // The session expired or was signed out elsewhere: back to the sign-in screen.
+          if (isSignedOut(error)) {
+            canSave.current = false;
+            setUser(null);
+            return;
+          }
           setStorageError(
             "Daybook couldn't save your latest changes to the server. They're still here, but may be lost when you reload.",
-          ),
+          );
+        },
       );
+  }
+
+  async function signOut() {
+    // Let pending saves finish first, so sign-out doesn't cut one off.
+    await saving.current;
+    try {
+      await apiSignOut();
+    } finally {
+      canSave.current = false;
+      currentData.current = emptySnapshot;
+      setData(emptySnapshot);
+      setStorageError("");
+      setUser(null);
+    }
   }
 
   function saveTask(draft: TaskDraft, id?: string, subtasks?: SubtaskDraft[]) {
@@ -117,6 +155,8 @@ export function useTasks() {
     ...data,
     tasks,
     ready,
+    user,
+    signOut,
     storageError,
     saveTask,
     toggleTask,

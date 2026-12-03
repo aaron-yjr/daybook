@@ -119,3 +119,24 @@
 - Concepts that clicked: image vs container vs volume; port mapping (only one program per port; Postgres inside the box still thinks it's on 5432); `down` keeps volumes, `down -v` deletes data; the same migration files rebuild any database.
 - Gotchas: `!` must be the very first character of the message; my `cd` to the repo root broke `yarn migrate` again (run backend commands from `server/`); Docker Desktop must be open for the database to run.
 - Next: Stage 14 (connect the frontend to the API). `docker-compose.yml` not committed yet.
+
+## 2026-12-02: Stage 14
+- Roadmap change: chose a sync endpoint instead of one REST route per action, because the frontend has projects, recurrence and undo that the Stage 13 routes don't support. `POST /changes` takes the rows `mutations.ts` already produces and upserts them (`INSERT ... ON CONFLICT (id) DO UPDATE SET col = EXCLUDED.col`) in one transaction: projects → tasks (parents first) → removed projects. zod validates full rows (`validate-changes.ts`). Also `GET /projects` and a CORS middleware for http://localhost:3000.
+- Frontend: `app/lib/api.ts` (`fetchSnapshot`, `sendChanges`); `use-tasks.ts` loads from the API and `commit()` is optimistic, sending each change set in order through a promise chain. `newId()`'s fallback now makes a real UUID.
+- Checked in the browser: tasks load; add/complete/edit send 204s; a task survives an API restart + refresh. With the API off: no crash, saves and loads fail with a banner; a task added while offline is gone after the API comes back (expected: no retry queue). **Stage 14 complete.**
+- Concepts that clicked: CORS is enforced by the browser (curl ignores it); optimistic updates; upsert / EXCLUDED; sync endpoint vs REST routes (who owns the rules); start-up order: Docker → API → frontend.
+- Notes: the Stage 13 write routes are unused by the app but still a working API; they don't share rules with the app (e.g. completing a recurring task). `__tests__/tasks.test.ts > parseSnapshot > rejects a live subtask of a deleted task` was already failing before this stage.
+- Next: Stage 15 (how sign-in works, concepts first).
+
+## 2026-12-03: Stage 15
+- Done: walked through authentication vs authorization (401 vs 403/404), stateless HTTP and cookies (HttpOnly, Secure, expiry), the Google OAuth flow step by step, sessions vs JWT (and access + refresh tokens). Cross-origin cookies need `credentials: "include"` + `Access-Control-Allow-Credentials: true` with an exact origin. **Decision: option B, sign-in handled by Express** (recorded in the roadmap). Final check: drew the flow and explained the auth middleware. **Stage 15 complete.**
+- Gaps filled in the check: Google redirects straight to the server's /auth/callback (the frontend never sees the code); the server swaps code + client secret with Google, and that is the step that proves identity.
+- Concepts that clicked: a stolen cookie = being you; why OAuth returns a one-time code; JWTs can't be revoked because the server keeps no record (denylist = sessions again); big companies build auth in-house, startups use managed services.
+- Next: Stage 16 (Google sign-in in Express: Google Cloud OAuth client, users + sessions migration, /auth routes, auth middleware, sign-in/out buttons).
+
+## 2026-12-03: Stage 16
+- Done: Google OAuth client (Testing mode, redirect URI http://localhost:4000/auth/google/callback; secrets in server/.env). Migration 002: `users` (google_id UNIQUE) + `sessions` (random text id, user_id FK ON DELETE CASCADE, expires_at). Express sign-in with arctic + cookie-parser in `auth.ts`: /auth/google (state + PKCE cookies, 302 to Google), /auth/google/callback (state check → code exchange → upsert user → session row → HttpOnly SameSite=Lax cookie → redirect to :3000), /auth/me, /auth/signout. Auth middleware in index.ts below /auth and /health/db → 401. CORS Allow-Credentials. Frontend: credentials: "include", sign-in screen (a link, not fetch), name + sign-out button in the topbar. Checked: curl /tasks → 401; signed in through Google; sign out / sign in in the app. **Stage 16 complete.**
+- Bugs hit: `req.cookies(...)` (it's an object: brackets); 403 vs 401 (no cookie = unauthenticated = 401); `getState()` / `code as string` in the state check → typeof checks + compare with the cookie (type narrowing).
+- Concepts that clicked: HTTP redirects (302 + Location; browsers follow, curl needs -L); state vs login CSRF (the attacker can write the URL but not your cookies); PKCE; middleware order decides what's protected.
+- Notes: sessions last 30 days, fixed (no sliding expiry); expired rows aren't cleaned up yet. Existing tasks/projects have no owner yet.
+- Next: Stage 17 (per-user data: user_id on tasks/projects, every query filtered, /changes must check ownership).
