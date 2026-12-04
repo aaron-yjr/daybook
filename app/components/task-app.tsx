@@ -48,7 +48,7 @@ import {
   type View,
 } from "../lib/tasks";
 import { useTasks } from "../lib/use-tasks";
-import { SIGN_IN_URL } from "../lib/api";
+import { isRateLimited, SIGN_IN_URL } from "../lib/api";
 import { GoogleMark } from "./google-mark";
 import type { ToggleUndo } from "../lib/mutations";
 import { matchesSearch, searchTerms } from "../lib/search";
@@ -88,7 +88,7 @@ const blankDraft = (): TaskDraft => ({
 
 export default function TaskApp() {
   const store = useTasks();
-  const [guest, setGuest] = useState<"idle" | "pending" | "failed">("idle");
+  const [guest, setGuest] = useState<"idle" | "pending" | "failed" | "limited">("idle");
   const [view, setView] = useState<View>("today");
   const [today, setToday] = useState("");
   const [drawer, setDrawer] = useState(false);
@@ -681,15 +681,17 @@ export default function TaskApp() {
               setGuest("pending");
               store.signInAsGuest().then(
                 () => setGuest("idle"),
-                () => setGuest("failed"),
+                (error) => setGuest(isRateLimited(error) ? "limited" : "failed"),
               );
             }}
           >
             {guest === "pending" ? "Setting up…" : "Try as guest"}
           </button>
-          {guest === "failed" && (
+          {(guest === "failed" || guest === "limited") && (
             <p role="alert" className={styles["sign-in-error"]}>
-              Couldn&apos;t reach the server. Try again in a moment.
+              {guest === "limited"
+                ? "Too many guest sign-ins from this network. Try again later."
+                : "Couldn't reach the server. Try again in a moment."}
             </p>
           )}
         </div>

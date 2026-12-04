@@ -1,4 +1,5 @@
 import { Router, type CookieOptions } from "express";
+import { rateLimit } from "express-rate-limit";
 import { decodeIdToken, generateCodeVerifier, generateState, Google } from "arctic";
 import { HttpError } from "./http-error";
 import { send } from "./send";
@@ -24,6 +25,16 @@ const cookieBase: CookieOptions = {
 const flowCookie: CookieOptions = { ...cookieBase, maxAge: 10 * 60 * 1000 };
 
 export const authRouter = Router();
+
+const guestLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: Number(process.env.GUEST_SIGN_INS_PER_HOUR ?? 10),
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (req, res, next) => {
+        next(new HttpError(429, "Too many guest sign-ins. Try again later."));
+    },
+});
 
 authRouter.get("/google", (req, res) => {
     const state = generateState();
@@ -60,7 +71,7 @@ authRouter.get("/google/callback", async (req, res) => {
     res.redirect(FRONTEND_ORIGIN);
 });
 
-authRouter.post("/guest", async (req, res) => {
+authRouter.post("/guest", guestLimiter, async (req, res) => {
     const user = await createGuestUser();
     await applyChanges(sampleChanges(), user.id);
     const session = await createSession(user.id);

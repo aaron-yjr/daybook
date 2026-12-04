@@ -25,6 +25,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const isSignedOut = (error: unknown) => error instanceof ApiError && error.status === 401;
 
+export const isRateLimited = (error: unknown) => error instanceof ApiError && error.status === 429;
+
 export async function fetchMe(): Promise<User | null> {
   try {
     return await request<User>("/auth/me");

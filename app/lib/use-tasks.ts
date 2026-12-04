@@ -33,6 +33,8 @@ export function useTasks() {
   const currentData = useRef(data);
   const canSave = useRef(false);
   const saving = useRef<Promise<void>>(Promise.resolve());
+  const pending = useRef(0);
+  const saveFailed = useRef(false);
   const tasks = useMemo(() => data.tasks.filter(isLive), [data.tasks]);
 
   useEffect(() => {
@@ -71,21 +73,43 @@ export function useTasks() {
     currentData.current = next;
     setData(next);
     if (!canSave.current) return;
+    pending.current += 1;
     saving.current = saving.current
       .then(() => sendChanges(changes))
       .then(
-        () => setStorageError(""),
+        () => {
+          if (!saveFailed.current) setStorageError("");
+        },
         (error) => {
           if (isSignedOut(error)) {
             canSave.current = false;
             setUser(null);
             return;
           }
+          saveFailed.current = true;
           setStorageError(
             "Daybook couldn't save your latest changes to the server. They're still here, but may be lost when you reload.",
           );
         },
+      )
+      .then(() => {
+        pending.current -= 1;
+        if (pending.current === 0 && saveFailed.current && canSave.current) return resync();
+      });
+  }
+
+  async function resync() {
+    try {
+      const loaded = await fetchSnapshot();
+      if (pending.current > 0 || !canSave.current) return;
+      saveFailed.current = false;
+      currentData.current = loaded;
+      setData(loaded);
+      setStorageError(
+        "Daybook couldn't save some changes, so it went back to what's saved on the server.",
       );
+    } catch {
+    }
   }
 
   async function signInAsGuest() {
@@ -94,6 +118,7 @@ export function useTasks() {
     currentData.current = loaded;
     setData(loaded);
     canSave.current = true;
+    saveFailed.current = false;
     setStorageError("");
     setUser(me);
   }
@@ -104,6 +129,7 @@ export function useTasks() {
       await apiSignOut();
     } finally {
       canSave.current = false;
+      saveFailed.current = false;
       currentData.current = emptySnapshot;
       setData(emptySnapshot);
       setStorageError("");

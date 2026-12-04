@@ -5,6 +5,8 @@ export type User = { id: string; email: string | null; name: string | null };
 
 export const SESSION_DAYS = 30;
 
+export const GUEST_DAYS = 7;
+
 export async function upsertGoogleUser(googleId: string, email: string, name: string | null): Promise<User> {
     const { rows } = await pool.query<User>(`
         INSERT INTO users (google_id, email, name)
@@ -43,4 +45,18 @@ export async function createGuestUser(): Promise<User> {
         RETURNING id, email, name;
     `);
     return rows[0];
+}
+
+export async function deleteStaleGuests(days = GUEST_DAYS): Promise<number> {
+    const { rowCount } = await pool.query(`
+        DELETE FROM users
+        WHERE google_id IS NULL
+          AND created_at < now() - make_interval(days => $1)
+    `, [days]);
+    return rowCount ?? 0;
+}
+
+export async function deleteExpiredSessions(): Promise<number> {
+    const { rowCount } = await pool.query(`DELETE FROM sessions WHERE expires_at <= now()`);
+    return rowCount ?? 0;
 }
