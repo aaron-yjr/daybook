@@ -159,12 +159,10 @@ describe("toggleTask", () => {
     const next = applyChanges(data, changes);
     expect(undo.spawned).toEqual({ id: "new-1", dueDate: "2026-10-27", childIds: ["new-2"] });
     const spawned = find(next, "new-1");
-    // Same snake_case shape as every other task.
     expect(Object.keys(spawned).sort()).toEqual(Object.keys(task("x")).sort());
     expect(spawned).toMatchObject({
       due_date: "2026-10-27",
       parent_id: null,
-      // It keeps the original's creation time, and so its place in the list.
       created_at: EARLIER,
       completed_at: null,
       recurrence: { interval: 1, unit: "week" },
@@ -258,21 +256,18 @@ describe("saveTask", () => {
       removed: 1,
     });
     const next = applyChanges(data, saved.changes);
-    // Kept subtasks stay in creation order; new ones follow in the order they were typed.
     expect(order(next, "p")).toEqual(["one", "three", "new-1", "new-2"]);
     expect(find(next, "three")).toMatchObject({
       title: "Three",
       description: "note",
       project_id: "work",
     });
-    // An emptied title keeps the old one.
     expect(find(next, "one")).toMatchObject({ title: "one", completed_at: NOW });
     expect(find(next, "new-1")).toMatchObject({
       title: "Fresh",
       project_id: "work",
       completed_at: NOW,
     });
-    // Removed subtasks become tombstones.
     expect(find(next, "two").deleted_at).toBe(NOW);
     expect(liveIds(next)).not.toContain("two");
     expect(find(next, "p").project_id).toBe("work");
@@ -354,7 +349,6 @@ describe("deleting", () => {
     const next = applyChanges(data, changes);
     expect(next.projects).toEqual([{ id: "home", name: "Home" }]);
     expect(find(next, "a").project_id).toBeNull();
-    // Tombstones let go of it too, so an Undo can't restore a task into a missing project.
     expect(changedIds(changes)).toEqual(["a", "dead"]);
   });
 });

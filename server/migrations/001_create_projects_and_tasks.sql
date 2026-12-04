@@ -17,5 +17,3 @@ CREATE TABLE tasks (
     updated_at timestamptz NOT NULL DEFAULT now(),
     deleted_at timestamptz
 );
-
-INSERT INTO projects (name) VALUES ('Work') RETURNING id;

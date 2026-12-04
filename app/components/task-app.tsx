@@ -48,7 +48,7 @@ import {
   type View,
 } from "../lib/tasks";
 import { useTasks } from "../lib/use-tasks";
-import { SIGN_IN_URL } from "../lib/api";
+import { isRateLimited, SIGN_IN_URL } from "../lib/api";
 import { GoogleMark } from "./google-mark";
 import type { ToggleUndo } from "../lib/mutations";
 import { matchesSearch, searchTerms } from "../lib/search";
@@ -74,9 +74,7 @@ type Composer = {
 const subtasks = (count: number) => `${count} ${count === 1 ? "subtask" : "subtasks"}`;
 
 type Confirmation = { title: string; message: string; action: () => void };
-// The toast's Undo: puts the change back and returns the toast that confirms it.
 type Undo = { run: () => string };
-// All tasks loads this many days at a time as it scrolls.
 const UPCOMING_PAGE = 28;
 const blankDraft = (): TaskDraft => ({
   title: "",
@@ -90,6 +88,7 @@ const blankDraft = (): TaskDraft => ({
 
 export default function TaskApp() {
   const store = useTasks();
+  const [guest, setGuest] = useState<"idle" | "pending" | "failed" | "limited">("idle");
   const [view, setView] = useState<View>("today");
   const [today, setToday] = useState("");
   const [drawer, setDrawer] = useState(false);
@@ -108,8 +107,6 @@ export default function TaskApp() {
     return () => desktop.removeEventListener("change", closeDrawer);
   }, []);
   const [composer, setComposer] = useState<Composer | null>(null);
-  // The composer last opened, kept on screen while its dialog animates out; `key` gives each
-  // opening a fresh form even if it reopens mid-exit.
   const [shownComposer, setShownComposer] = useState<{ composer: Composer; key: number } | null>(
     null,
   );
@@ -125,19 +122,14 @@ export default function TaskApp() {
   );
   const [notice, setNoticeText] = useState("");
   const [undo, setUndo] = useState<Undo | null>(null);
-  // Rows that just appeared inside the list, for their entrance motion: the next occurrence of
-  // a completed recurring task, or subtasks just added to a shown parent.
   const [enteringIds, setEnteringIds] = useState<ReadonlySet<string>>(new Set());
-  // Parents whose subtask list differs from its default: open, except in History.
   const [toggledSubtasks, setToggledSubtasks] = useState<ReadonlySet<string>>(new Set());
-  // Session-only search within the current view; it stays across views like the project filter.
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const terms = useMemo(() => searchTerms(deferredQuery), [deferredQuery]);
   const searching = terms.length > 0;
   const searchInput = useRef<HTMLInputElement>(null);
 
-  // Horizontal drag of the toast, in px; `active` while a pointer is holding it.
   const [toastDrag, setToastDrag] = useState<{ x: number; active: boolean } | null>(null);
   const toastPointer = useRef<{ id: number; x: number } | null>(null);
   const toastExit = useRef<number | undefined>(undefined);
@@ -149,7 +141,6 @@ export default function TaskApp() {
     setNoticeText(message);
     setUndo(null);
   }
-  // Slide the toast off to the right, then clear it.
   function dismissToast() {
     setToastDrag({ x: window.innerWidth, active: false });
     toastExit.current = window.setTimeout(() => setNotice(""), 150);
@@ -158,15 +149,11 @@ export default function TaskApp() {
   const [todayExpanded, setTodayExpanded] = useState(true);
   const [overdueExpanded, setOverdueExpanded] = useState(true);
   const [noDateExpanded, setNoDateExpanded] = useState(true);
-  // How many days ahead All tasks shows every day; scrolling near the end loads more.
   const [upcomingSpan, setUpcomingSpan] = useState(UPCOMING_PAGE);
   const upcomingSentinel = useRef<HTMLDivElement>(null);
-  // Each view and project opens at the top. Kept where it was, a scroll clamped to the end of
-  // a shorter page would land on All tasks' sentinel and keep loading days.
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [view, selectedProjectId]);
-  // A way back to the top once the page has scrolled a screen down.
   const [scrolledDown, setScrolledDown] = useState(false);
   useEffect(() => {
     const update = () => setScrolledDown(window.scrollY > window.innerHeight);
@@ -181,13 +168,11 @@ export default function TaskApp() {
   function backToTop() {
     const instant = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: instant ? "auto" : "smooth" });
-    // The button goes away at the top, so keyboard focus moves to the content.
     document.getElementById("main-content")?.focus({ preventScroll: true });
   }
   useEffect(() => {
     const sentinel = upcomingSentinel.current;
     if (!sentinel) return;
-    // Runs again after each load, so it keeps loading until the end is out of reach.
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting))
@@ -217,7 +202,6 @@ export default function TaskApp() {
   }, []);
   useEffect(() => {
     if (!notice) return;
-    // A toast with Undo stays long enough to reach the button.
     const timer = window.setTimeout(
       () => setNotice(""),
       undo ? 8000 : 3000,
@@ -241,7 +225,6 @@ export default function TaskApp() {
       if (element.closest("input, textarea, select, [contenteditable='true']"))
         return;
       if (key === "/") {
-        // No search bar on the projects grid.
         if (!searchInput.current) return;
         event.preventDefault();
         searchInput.current.focus();
@@ -281,7 +264,6 @@ export default function TaskApp() {
           ? (a.priority ?? 5) - (b.priority ?? 5) || byCreated(a, b)
           : byCreated(a, b),
     );
-  // Parents shown anywhere in the view carry their subtasks; see nestTasks.
   const shownParents = new Set(
     visibleTasks.filter((task) => task.parent_id === null).map((task) => task.id),
   );
@@ -289,7 +271,6 @@ export default function TaskApp() {
     (count, entry) => count + 1 + entry.subtasks.length,
     0,
   );
-  // What each section lists: a subtask whose parent is shown sits under its parent instead.
   const listedTasks = visibleTasks.filter(
     (task) => task.parent_id === null || !shownParents.has(task.parent_id),
   );
@@ -297,7 +278,6 @@ export default function TaskApp() {
     (task) => task.due_date && task.due_date < today,
   );
   const overdueCount = overdueTasks.length;
-  // The progress card ignores the search.
   const overdueInView = searching
     ? store.tasks.filter(
         (task) =>
@@ -308,8 +288,6 @@ export default function TaskApp() {
     : overdueCount;
   const dueTodayTasks = listedTasks.filter((task) => task.due_date === today);
   const noDateTasks = listedTasks.filter((task) => !task.due_date);
-  // All tasks' later tasks by day, and its days from tomorrow: every day through the loaded
-  // span, or only days with matches while searching.
   const tasksByDate = new Map<string, Task[]>();
   for (const task of listedTasks)
     if (task.due_date) tasksByDate.set(task.due_date, [...(tasksByDate.get(task.due_date) ?? []), task]);
@@ -320,8 +298,6 @@ export default function TaskApp() {
       : searching
         ? [...tasksByDate.keys()].filter((date) => date > today).sort()
         : upcomingDays(today, upcomingEnd, tasksByDate.keys());
-  // The last of those days with a task. Empty days keep loading after it as places to plan
-  // into, so All tasks marks where its tasks end.
   const lastTaskDay = shownDays.findLast((date) => tasksByDate.has(date));
   const todayTasks = store.tasks.filter(
     (task) =>
@@ -388,7 +364,6 @@ export default function TaskApp() {
       },
       parentTitle: parent.title,
     });
-    // Show the list the new subtask lands in.
     setToggledSubtasks((current) => {
       const next = new Set(current);
       next.delete(parent.id);
@@ -396,8 +371,6 @@ export default function TaskApp() {
     });
   }
   function changeQuery(next: string) {
-    // Starting or clearing a search resets subtask lists to their defaults, and a new
-    // search opens Today's sections so matches aren't hidden.
     if (!!query.trim() !== !!next.trim()) {
       setToggledSubtasks(new Set());
       if (next.trim()) {
@@ -416,7 +389,6 @@ export default function TaskApp() {
     });
   }
   function saveTask(draft: TaskDraft, subtaskLines?: SubtaskDraft[]) {
-    // Ignore a repeat submit while the composer animates out.
     if (!composer) return;
     const editing = !!composer?.id;
     const saved = store.saveTask(draft, composer?.id, subtaskLines);
@@ -424,7 +396,6 @@ export default function TaskApp() {
     if (!editing && draft.parent_id) setEnteringIds(new Set([saved.id]));
     if (editing && saved.added.length) {
       setEnteringIds(new Set(saved.added));
-      // Show the list the new subtasks land in.
       setToggledSubtasks((current) => {
         const next = new Set(current);
         next.delete(saved.id);
@@ -433,7 +404,6 @@ export default function TaskApp() {
     }
     const hidden =
       searching && !draft.parent_id && view !== "history" && !matchesSearch(draft, terms);
-    // "2 subtasks added, 1 completed, 1 deleted"
     const changes = (
       [
         [saved.added.length, "added"],
@@ -469,9 +439,6 @@ export default function TaskApp() {
     const row = document.activeElement?.closest("[data-task-id]");
     const undo = store.toggleTask(task.id);
     if (!undo) return;
-    // Keep keyboard focus in the list: the next occurrence or this row if still shown, then
-    // for a subtask its next or previous sibling or its parent, otherwise the next row
-    // outside this one.
     if (row?.getAttribute("data-task-id") === task.id) {
       const rows = [...document.querySelectorAll("[data-task-id]")];
       const after = rows.slice(rows.indexOf(row) + 1).find((item) => !row.contains(item));
@@ -486,7 +453,6 @@ export default function TaskApp() {
             ]
           : [after?.getAttribute("data-task-id")]),
       ];
-      // After React commits the toggle.
       window.requestAnimationFrame(() => {
         const target = ids
           .map((id) => (id ? document.querySelector(`[data-task-id="${CSS.escape(id)}"]`) : null))
@@ -582,7 +548,6 @@ export default function TaskApp() {
     children: Task[],
     nested: boolean,
   ) {
-    // Open by default, except in History; a search also opens lists with matching subtasks.
     const expanded =
       (!task.completed_at || (searching && children.some((child) => matchesSearch(child, terms)))) !==
       toggledSubtasks.has(task.id);
@@ -630,7 +595,6 @@ export default function TaskApp() {
       </ul>
     );
   }
-  // Today and Overdue, shared by the Today tab and All tasks.
   const todaySection = (
     <TaskSection
       title="Today"
@@ -657,8 +621,6 @@ export default function TaskApp() {
       {renderTasks(overdueTasks)}
     </TaskSection>
   );
-  // All tasks' end of the list: how many tasks it holds and the last day one is due. It's
-  // plain text, read in place rather than announced as tasks change.
   const endCount = searching ? visibleTasks.length : shownRows;
   const endNoun = searching ? "result" : "task";
   const endProject = store.projects.find((project) => project.id === selectedProjectId)?.name;
@@ -698,7 +660,6 @@ export default function TaskApp() {
     return (
       <main className={styles["sign-in"]}>
         <div className={styles["sign-in-card"]}>
-          {/* The same brand mark as the sidebar. */}
           <h1 className={`${sidebarStyles["brand-row"]} ${styles["sign-in-brand"]}`}>
             <span className={sidebarStyles["brand-symbol"]}>
               <CheckCheck size={20} strokeWidth={2} />
@@ -708,11 +669,31 @@ export default function TaskApp() {
             </span>
           </h1>
           <p>Sign in to see your tasks.</p>
-          {/* A link, not fetch: the whole page goes to Google and comes back signed in. */}
           <a className={styles["google-button"]} href={SIGN_IN_URL}>
             <GoogleMark />
             Sign in with Google
           </a>
+          <button
+            type="button"
+            className={`button secondary ${styles["guest-button"]}`}
+            disabled={guest === "pending"}
+            onClick={() => {
+              setGuest("pending");
+              store.signInAsGuest().then(
+                () => setGuest("idle"),
+                (error) => setGuest(isRateLimited(error) ? "limited" : "failed"),
+              );
+            }}
+          >
+            {guest === "pending" ? "Setting up…" : "Try as guest"}
+          </button>
+          {(guest === "failed" || guest === "limited") && (
+            <p role="alert" className={styles["sign-in-error"]}>
+              {guest === "limited"
+                ? "Too many guest sign-ins from this network. Try again later."
+                : "Couldn't reach the server. Try again in a moment."}
+            </p>
+          )}
         </div>
       </main>
     );
@@ -986,7 +967,6 @@ export default function TaskApp() {
                           {renderTasks(noDateTasks)}
                         </TaskSection>
                       )}
-                      {/* Its tasks end after the last day with one, or here if none are due later. */}
                       {!lastTaskDay && (!searching || endCount > 0) && endOfTasks}
                       {shownDays.map((date, i) => {
                         const tasks = tasksByDate.get(date) ?? [];

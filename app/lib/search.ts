@@ -1,8 +1,5 @@
-// Plain-text task search: case- and accent-insensitive, every word must match.
-
 const MARKS = new RegExp("\\p{M}", "gu");
 
-// Case- and accent-insensitive text for search: "Café" → "cafe".
 export function fold(text: string) {
   return text.normalize("NFD").replace(MARKS, "").toLowerCase();
 }
@@ -11,7 +8,6 @@ export function searchTerms(query: string) {
   return fold(query).split(/\s+/).filter(Boolean);
 }
 
-// Every term must appear in the title or the description.
 export function matchesSearch(
   task: { title: string; description: string },
   terms: string[],
@@ -20,11 +16,10 @@ export function matchesSearch(
   return terms.every((term) => text.includes(term));
 }
 
-// Ranges [start, end) in the original text, merged, for highlighting.
 export function matchRanges(text: string, terms: string[]): [number, number][] {
   if (!terms.length) return [];
   let folded = "";
-  const map: number[] = []; // folded index → original index
+  const map: number[] = [];
   let index = 0;
   for (const char of text) {
     const part = fold(char);

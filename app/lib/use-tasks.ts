@@ -6,6 +6,7 @@ import {
   fetchSnapshot,
   isSignedOut,
   sendChanges,
+  signInAsGuest as apiSignInAsGuest,
   signOut as apiSignOut,
   type User,
 } from "./api";
@@ -28,23 +29,21 @@ export function useTasks() {
   const [data, setData] = useState<Snapshot>(emptySnapshot);
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState("");
-  // undefined while loading, null when nobody is signed in.
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const currentData = useRef(data);
   const canSave = useRef(false);
-  // Saves run one at a time, in order: an edit must never reach the server before its create.
   const saving = useRef<Promise<void>>(Promise.resolve());
-  // Deleted tasks stay in the snapshot as tombstones; the app only sees live ones.
+  const pending = useRef(0);
+  const saveFailed = useRef(false);
   const tasks = useMemo(() => data.tasks.filter(isLive), [data.tasks]);
 
   useEffect(() => {
-    // Strict Mode runs effects twice in development; the first run's result is ignored.
     let cancelled = false;
     fetchMe()
       .then(async (me) => {
         if (cancelled) return;
         setUser(me);
-        if (!me) return; // the app shows the sign-in screen
+        if (!me) return;
         const loaded = await fetchSnapshot();
         if (cancelled) return;
         currentData.current = loaded;
@@ -69,37 +68,68 @@ export function useTasks() {
     };
   }, []);
 
-  // Applies a mutation's changed rows right away (optimistic), then sends them to the server.
   function commit(changes: Changes) {
     const next = mutations.applyChanges(currentData.current, changes);
     currentData.current = next;
     setData(next);
     if (!canSave.current) return;
+    pending.current += 1;
     saving.current = saving.current
       .then(() => sendChanges(changes))
       .then(
-        () => setStorageError(""),
+        () => {
+          if (!saveFailed.current) setStorageError("");
+        },
         (error) => {
-          // The session expired or was signed out elsewhere: back to the sign-in screen.
           if (isSignedOut(error)) {
             canSave.current = false;
             setUser(null);
             return;
           }
+          saveFailed.current = true;
           setStorageError(
             "Daybook couldn't save your latest changes to the server. They're still here, but may be lost when you reload.",
           );
         },
+      )
+      .then(() => {
+        pending.current -= 1;
+        if (pending.current === 0 && saveFailed.current && canSave.current) return resync();
+      });
+  }
+
+  async function resync() {
+    try {
+      const loaded = await fetchSnapshot();
+      if (pending.current > 0 || !canSave.current) return;
+      saveFailed.current = false;
+      currentData.current = loaded;
+      setData(loaded);
+      setStorageError(
+        "Daybook couldn't save some changes, so it went back to what's saved on the server.",
       );
+    } catch {
+    }
+  }
+
+  async function signInAsGuest() {
+    const me = await apiSignInAsGuest();
+    const loaded = await fetchSnapshot();
+    currentData.current = loaded;
+    setData(loaded);
+    canSave.current = true;
+    saveFailed.current = false;
+    setStorageError("");
+    setUser(me);
   }
 
   async function signOut() {
-    // Let pending saves finish first, so sign-out doesn't cut one off.
     await saving.current;
     try {
       await apiSignOut();
     } finally {
       canSave.current = false;
+      saveFailed.current = false;
       currentData.current = emptySnapshot;
       setData(emptySnapshot);
       setStorageError("");
@@ -156,6 +186,7 @@ export function useTasks() {
     tasks,
     ready,
     user,
+    signInAsGuest,
     signOut,
     storageError,
     saveTask,

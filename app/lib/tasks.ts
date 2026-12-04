@@ -1,5 +1,4 @@
 export type Priority = 1 | 2 | 3 | 4 | null;
-// weekdays (0 = Sunday) only apply to weekly rules; without them a weekly rule follows the due date.
 export type Recurrence = {
   interval: number;
   unit: "day" | "week" | "month" | "year";
@@ -13,14 +12,10 @@ export type Task = {
   due_date: string | null;
   priority: Priority;
   recurrence: Recurrence | null;
-  // One level deep: a subtask's parent is always a top-level task, and a subtask shares its
-  // parent's project and never repeats.
   parent_id: string | null;
   completed_at: string | null;
   created_at: string;
   updated_at: string;
-  // Deleted tasks stay as tombstones, so a delete can be undone and synced. Only live tasks
-  // (`deleted_at` null) show anywhere or take part in any change.
   deleted_at: string | null;
 };
 export type Project = { id: string; name: string };
@@ -57,7 +52,6 @@ export function addDays(value: string, days: number) {
   return formatDate(date);
 }
 
-// Same day of the month, clamped to shorter months.
 export function addMonths(value: string, months: number) {
   const date = parseDate(value);
   const day = date.getDate();
@@ -77,8 +71,6 @@ export function daysBetween(from: string, to: string) {
 
 export const weekday = (value: string) => parseDate(value).getDay();
 
-// All tasks' days: every day from tomorrow through `end`, then any later day in `dates`, so a
-// task due beyond the loaded range is never hidden.
 export function upcomingDays(today: string, end: string, dates: Iterable<string>) {
   const days: string[] = [];
   for (let day = addDays(today, 1); day <= end; day = addDays(day, 1)) days.push(day);
@@ -105,13 +97,11 @@ export function dayLabel(value: string) {
   });
 }
 
-// dayLabel for mid-sentence use: "today", "tomorrow", "Mon, Oct 26".
 export function dayInSentence(value: string) {
   const label = dayLabel(value);
   return label === "Today" || label === "Tomorrow" ? label.toLowerCase() : label;
 }
 
-// The first date strictly after `after` on the schedule that starts at `anchor`.
 export function occurrenceAfter(rule: Recurrence, anchor: string, after: string) {
   if (rule.unit === "month" || rule.unit === "year") {
     const step = rule.interval * (rule.unit === "year" ? 12 : 1);
@@ -138,12 +128,10 @@ export function occurrenceAfter(rule: Recurrence, anchor: string, after: string)
   }
 }
 
-// Completing early skips ahead; completing late never creates another overdue copy.
 export function nextDueDate(rule: Recurrence, dueDate: string, today: string) {
   return occurrenceAfter(rule, dueDate, dueDate > today ? dueDate : today);
 }
 
-// Move a date forward to the rule's next weekday, if the rule names weekdays.
 export function snapToRule(rule: Recurrence | null, date: string) {
   const days = rule?.unit === "week" ? rule.weekdays : undefined;
   if (!days) return date;
@@ -195,7 +183,6 @@ export const WEEKDAY_LONG = [
   "Friday",
   "Saturday",
 ];
-// Monday-first display order.
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 function listLabel(items: string[]) {
@@ -212,8 +199,6 @@ function ordinal(day: number) {
   return `${day}${suffix}`;
 }
 
-// "short" for chips and rows, "long" for menus and screen readers,
-// "sentence" for the long form mid-sentence ("every week on Monday").
 export function recurrenceLabel(
   rule: Recurrence,
   dueDate: string | null,
@@ -268,7 +253,6 @@ export function isDate(value: unknown): value is string {
   );
 }
 
-// View and project are independent filters, ready to become query parameters later.
 export function matchesView(
   task: Task,
   view: View,
@@ -283,13 +267,11 @@ export function matchesView(
   return false;
 }
 
-// Every list is in creation order, oldest first; the id breaks ties so the order is stable.
 export const byCreated = (a: Task, b: Task) =>
   a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id);
 
 export const isLive = (task: Task) => task.deleted_at === null;
 
-// Subtasks in creation order.
 export function childrenOf(tasks: Task[], id: string) {
   return tasks.filter((task) => task.parent_id === id).sort(byCreated);
 }
@@ -302,16 +284,11 @@ export function subtaskProgress(tasks: Task[], id: string) {
   };
 }
 
-// A subtask as the composer edits it; an existing one keeps its id.
 export type SubtaskDraft = { id?: string; title: string; description: string; done: boolean };
 export const MAX_SUBTASKS = 50;
 
 export type TaskEntry = { task: Task; parent: Task | null; subtasks: Task[] };
 
-// Rows for a list. `listed` is what the view shows, already sorted. A shown top-level task
-// carries all its subtasks that share its completion state, whether or not each matches the
-// view. A listed subtask whose parent is shown is nested there; otherwise it stands alone,
-// with its parent for a breadcrumb. No task appears twice.
 export function nestTasks(
   listed: Task[],
   all: Task[],
@@ -341,69 +318,32 @@ export function nestTasks(
 
 export function seedSnapshot(): Snapshot {
   const now = new Date().toISOString();
-  // A millisecond apart, so the samples keep their order.
   const at = (i: number) => new Date(Date.parse(now) + i).toISOString();
   const projects = [
     { id: "personal", name: "Personal" },
     { id: "work", name: "Work" },
-    { id: "learning", name: "Learning" },
+    { id: "home", name: "Home" },
   ];
   const items: Array<
     [string, string, string | null, number | null, Priority, boolean?, Recurrence?]
   > = [
-    [
-      "Make room for a little focus",
-      "Choose the one thing that would make today feel like a good day.",
-      "personal",
-      0,
-      1,
-    ],
-    [
-      "Review the website direction",
-      "A fresh pair of eyes before the next iteration.",
-      "work",
-      0,
-      2,
-    ],
-    [
-      "Spend 30 minutes learning something new",
-      "Pick up where you left off. Small steps count.",
-      "learning",
-      0,
-      3,
-    ],
-    ["Get outside for a walk", "", "personal", 0, null],
-    [
-      "Send the project update",
-      "Share progress and the next steps.",
-      "work",
-      -1,
-      2,
-    ],
-    ["Plan the week ahead", "", "personal", 1, 3, false, { interval: 1, unit: "week" }],
-    [
-      "Explore React Server Components",
-      "Understand where the client meets the server.",
-      "learning",
-      2,
-      2,
-    ],
-    ["Collect inspiration for the next project", "", "work", 3, null],
-    ["Try that new coffee place", "", null, null, null],
-    [
-      "A book to read next",
-      "Save a recommendation when something catches your eye.",
-      null,
-      null,
-      null,
-    ],
-    ["Clear a little space on your desk", "", "personal", 0, null, true],
+    ["Pay credit card bill", "", "personal", 0, 1],
+    ["Send invoice to client", "", "work", -1, 1],
+    ["Finish Q4 report slides", "Waiting on the numbers from finance", "work", 0, 2],
+    ["Reply to landlord about the aircon", "Servicing can come Sat or Sun morning", "home", 0, 3],
+    ["Gym", "", "personal", 0, null, false, { interval: 2, unit: "day" }],
+    ["Grocery run", "", "home", 1, null, false, { interval: 1, unit: "week" }],
+    ["1:1 with manager", "", "work", 2, null],
+    ["Book dentist appointment", "", "personal", 3, 3],
+    ["Return the shoes that don't fit", "", null, null, null],
+    ["Books to read", "Project Hail Mary, Tomorrow and Tomorrow and Tomorrow", null, null, null],
+    ["Change bedsheets", "", "home", 0, null, true],
   ];
-  const subtasks = ["Check the calendar", "Pick three priorities"].map((title, i) => ({
+  const subtasks = ["Eggs", "Oat milk", "Bananas"].map((title, i) => ({
     id: `sample-child-${i}`,
     title,
     description: "",
-    project_id: "personal",
+    project_id: "home",
     due_date: null,
     priority: null,
     recurrence: null,
@@ -446,7 +386,6 @@ const LEGACY_KEYS: Record<string, string> = {
   updatedAt: "updated_at",
 };
 
-// Saved tasks from before version 4 used camelCase keys.
 function snakeCaseKeys(task: Record<string, unknown>) {
   return Object.fromEntries(
     Object.entries(task).map(([key, value]) => [LEGACY_KEYS[key] ?? key, value]),
@@ -460,11 +399,8 @@ export function loadSnapshot(): Snapshot {
   return raw === null ? seedSnapshot() : parseSnapshot(raw);
 }
 
-// How long a deleted task's tombstone stays in local storage.
 export const TOMBSTONE_DAYS = 30;
 
-// Reads saved data from any version, migrating it to the current one, and drops tombstones
-// older than TOMBSTONE_DAYS before `now`. Throws when the data isn't valid.
 export function parseSnapshot(raw: string, now = Date.now()): Snapshot {
   const data = JSON.parse(raw);
   const record = (value: unknown): value is Record<string, unknown> =>
@@ -478,9 +414,6 @@ export function parseSnapshot(raw: string, now = Date.now()): Snapshot {
     !Array.isArray(data.tasks)
   )
     throw new Error("Invalid saved data");
-  // Version 1 predates recurring tasks; version 2 predates subtasks; version 3 used camelCase
-  // keys; version 5 predates soft deletes; versions 5 and 6 kept a manual order in `sequence`,
-  // which lists no longer use.
   const version = data.version as number;
   const migrated: unknown[] = data.tasks.map((t: unknown) => {
     if (!record(t)) return t;
@@ -493,7 +426,6 @@ export function parseSnapshot(raw: string, now = Date.now()): Snapshot {
     delete task.sequence;
     return task;
   });
-  // Old tombstones go, along with any subtasks of a task that goes.
   const expired = (t: unknown) =>
     record(t) &&
     typeof t.deleted_at === "string" &&
@@ -548,7 +480,6 @@ export function parseSnapshot(raw: string, now = Date.now()): Snapshot {
         parent.parent_id === null &&
         t.recurrence === null &&
         t.project_id === parent.project_id &&
-        // A live subtask has a live parent.
         (!isLive(t) || isLive(parent))
       );
     })
@@ -563,7 +494,6 @@ export function saveSnapshot(snapshot: Snapshot) {
 
 export function newId() {
   if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
-  // The same format by hand (a version 4 UUID), because the server only accepts UUIDs.
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;

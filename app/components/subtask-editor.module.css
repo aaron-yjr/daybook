@@ -51,7 +51,6 @@
     transform: translateY(-2px);
   }
 }
-/* Mirrors the completion circle on task rows. */
 .subtask-check {
   position: relative;
   display: grid;
@@ -127,7 +126,6 @@
     opacity: 1;
   }
 }
-/* The description sits under the title, aligned with it. */
 .subtask-note {
   flex-basis: calc(100% - 34px);
   margin: -4px 0 6px 34px;

@@ -10,34 +10,22 @@ import {
   type TaskDraft,
 } from "./tasks";
 
-// Every change to the data is a pure function of the snapshot: it returns the rows it
-// changed, which the store applies with `applyChanges` and a backend can send as they are.
-// Tasks are never removed: deleting one sets `deleted_at`, and only live tasks take part.
-
-// What a mutation needs from outside: the current time, today's local date and new ids.
 export type Clock = { now: string; today: string; newId: () => string };
 
-// The rows a mutation inserted or changed, as they are after it, and the projects it removed.
 export type Changes = {
   tasks: Task[];
   projects: Project[];
   removedProjects: string[];
 };
 
-// What toggleTask changed, so the toast's Undo can put it all back.
 export type ToggleUndo = {
   id: string;
-  // Every task the toggle changed, as it was before.
   previous: Array<Pick<Task, "id" | "completed_at" | "recurrence">>;
-  // The next occurrence of a recurring task, with fresh copies of its subtasks.
   spawned?: { id: string; dueDate: string; childIds: string[] };
-  // Subtasks completed or restored along with their parent.
   cascaded: number;
-  // Restoring a subtask reopened its completed parent.
   reopenedParent: boolean;
 };
 
-// What deleteTask deleted, so the toast's Undo can bring it back.
 export type DeleteUndo = { ids: string[] };
 
 const changes = (part: Partial<Changes>): Changes => ({
@@ -55,7 +43,6 @@ const tombstone = (task: Task, now: string): Task => ({
   updated_at: now,
 });
 
-// Updates rows by id, appends new ones in order, and drops removed ones.
 function upsert<T extends { id: string }>(rows: T[], changed: T[], removed: string[] = []) {
   const byId = new Map(changed.map((row) => [row.id, row]));
   const gone = new Set(removed);
@@ -74,9 +61,6 @@ export function applyChanges(snapshot: Snapshot, change: Changes): Snapshot {
   };
 }
 
-// Saves a task and, when `subtasks` is given, makes its subtasks match that final list:
-// missing ones are deleted, kept ones edited and new ones added after them. Lists are in
-// creation order, so a new task goes at the end of its list. Returns what changed, for the toast.
 export function saveTask(
   snapshot: Snapshot,
   draft: TaskDraft,
@@ -87,7 +71,6 @@ export function saveTask(
   const tasks = live(snapshot);
   const taskId = id ?? newId();
   const existing = tasks.filter((task) => task.parent_id === taskId);
-  // Subtasks hang off a top-level task, share its project and never repeat.
   const parent = existing.length
     ? undefined
     : tasks.find((task) => task.id === draft.parent_id && task.parent_id === null);
@@ -97,7 +80,6 @@ export function saveTask(
     project_id: parent ? parent.project_id : draft.project_id,
     recurrence: parent ? null : draft.recurrence,
   };
-  // A subtask can't have subtasks; without a list the subtasks stay as they are.
   const wanted = fixed.parent_id === null ? subtasks : undefined;
   const keptIds = new Set(wanted?.flatMap((line) => (line.id ? [line.id] : [])));
   const removed = wanted
@@ -110,7 +92,6 @@ export function saveTask(
     const child = existing.find((item) => item.id === line.id);
     if (!child) continue;
     const edit: Partial<Task> = {};
-    // An emptied title keeps the old one.
     const title = line.title.trim();
     if (title && title !== child.title) edit.title = title;
     const description = line.description.trim();
@@ -142,7 +123,6 @@ export function saveTask(
       recurrence: null,
       parent_id: taskId,
       completed_at: line.done ? now : null,
-      // A millisecond apart, so they keep the order they were typed in.
       created_at: new Date(Date.parse(now) + i + 1).toISOString(),
       updated_at: now,
       deleted_at: null,
@@ -181,10 +161,6 @@ export function saveTask(
   };
 }
 
-// Completing a task completes its open subtasks; completing a recurring task logs this
-// occurrence and adds the next one, with its subtasks reset. Restoring a task brings back
-// the subtasks completed with it, and restoring a subtask reopens its parent. A restored
-// past occurrence becomes a one-off so the series never doubles up.
 export function toggleTask(snapshot: Snapshot, id: string, { now, today, newId }: Clock) {
   const tasks = live(snapshot);
   const task = tasks.find((item) => item.id === id);
@@ -228,7 +204,6 @@ export function toggleTask(snapshot: Snapshot, id: string, { now, today, newId }
   if (!task.completed_at && task.recurrence && task.due_date) {
     const dueDate = nextDueDate(task.recurrence, task.due_date, today);
     const shift = daysBetween(task.due_date, dueDate);
-    // The next occurrence and its subtasks keep their creation times, and so their places.
     const next: Task = {
       ...task,
       id: newId(),
@@ -258,7 +233,6 @@ export function toggleTask(snapshot: Snapshot, id: string, { now, today, newId }
   };
 }
 
-// Puts the toggled tasks back and deletes the next occurrence it added.
 export function undoToggle(snapshot: Snapshot, undo: ToggleUndo, { now }: Clock) {
   const previous = new Map(undo.previous.map((item) => [item.id, item]));
   const spawned = new Set(undo.spawned ? [undo.spawned.id, ...undo.spawned.childIds] : []);
@@ -273,7 +247,6 @@ export function undoToggle(snapshot: Snapshot, undo: ToggleUndo, { now }: Clock)
   };
 }
 
-// Deleting a task deletes its subtasks with it, and Undo brings back the same set.
 export function deleteTask(snapshot: Snapshot, id: string, { now }: Clock) {
   const deleted = live(snapshot).filter((task) => task.id === id || task.parent_id === id);
   if (!deleted.some((task) => task.id === id)) return null;
@@ -288,7 +261,6 @@ export function undoDelete(snapshot: Snapshot, undo: DeleteUndo, { now }: Clock)
   return {
     changes: changes({
       tasks: restored
-        // A subtask only comes back with its parent.
         .filter((task) => task.parent_id === null || liveIds.has(task.parent_id))
         .map((task) => ({ ...task, deleted_at: null, updated_at: now })),
     }),
@@ -309,8 +281,6 @@ export function saveProject(
   };
 }
 
-// Deleting a project keeps its tasks, without a project. Deleted tasks let go of it too, so
-// an Undo can't bring back a task in a missing project.
 export function deleteProject({ tasks }: Snapshot, id: string, { now }: Clock) {
   return {
     changes: changes({

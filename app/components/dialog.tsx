@@ -9,7 +9,6 @@ let previousBodyOverflow = "";
 
 function openModal(dialog: HTMLDialogElement) {
   let trigger = document.activeElement as HTMLElement | null;
-  // A dialog launched from a closing drawer should return to the drawer's opener.
   while (trigger) {
     const owner = trigger.closest("dialog");
     if (!owner || owner.dataset.state !== "closing" || !modalSessions.has(owner)) break;
@@ -50,9 +49,7 @@ export function Dialog({
   onClose: () => void;
   className?: string;
   variant?: "navigation";
-  /** Pass `false` (instead of unmounting) to animate the dialog out. */
   open?: boolean;
-  /** Called once the exit animation has finished and the dialog is closed. */
   onClosed?: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -90,7 +87,6 @@ export function Dialog({
         dialog.dataset.state = "closed";
         openModal(dialog);
         if (!motion.matches) {
-          // Establish the hidden start before transitioning the new top layer.
           void window.getComputedStyle(dialog).transform;
           void window.getComputedStyle(dialog, "::backdrop").opacity;
         }
@@ -124,7 +120,6 @@ export function Dialog({
     const motionChange = () => { if (motion.matches) finish(); };
     dialog.addEventListener("transitionend", transitionEnd);
     motion.addEventListener("change", motionChange);
-    // Also finish if the transition is interrupted by a viewport or style change.
     const timeout = window.setTimeout(finish, 250);
     return () => {
       cancelled = true;

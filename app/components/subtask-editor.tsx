@@ -5,25 +5,19 @@ import { Check, Plus, TextAlignStart, X } from "lucide-react";
 import { MAX_SUBTASKS, newId, type SubtaskDraft } from "../lib/tasks";
 import styles from "./subtask-editor.module.css";
 
-// A line in the composer's subtask list; `key` is stable while editing, `id` marks a saved
-// subtask, and `noteOpen` shows its description field while it's still empty.
 export type SubtaskLine = SubtaskDraft & { key: string; noteOpen?: boolean };
 
-// A field to focus: a line's title or description, the add input ("add") or its button
-// ("button"), with the selection to restore.
 type Field = { key: string; note?: boolean; selection?: [number, number] };
 
 const plural = (count: number) => `${count} ${count === 1 ? "subtask" : "subtasks"}`;
 const noteShown = (line: SubtaskLine) => line.description !== "" || !!line.noteOpen;
 
-// Grows a description with its text where `field-sizing` isn't supported.
 function grow(element: HTMLTextAreaElement | null) {
   if (!element || CSS.supports("field-sizing", "content")) return;
   element.style.height = "auto";
   element.style.height = `${element.scrollHeight}px`;
 }
 
-// The composer's subtask list. Changes stay in the composer until the task is saved.
 export function SubtaskEditor({
   lines,
   onLinesChange,
@@ -36,7 +30,6 @@ export function SubtaskEditor({
 }: {
   lines: SubtaskLine[];
   onLinesChange: (lines: SubtaskLine[]) => void;
-  // Text in the add input, saved with the task even if Enter wasn't pressed.
   pending: string;
   onPendingChange: (text: string) => void;
   adding: boolean;
@@ -53,7 +46,6 @@ export function SubtaskEditor({
         ? `textarea[data-note="${CSS.escape(field.key)}"]`
         : `input[data-line="${CSS.escape(field.key)}"]`,
     );
-  // Where focus goes once the next render lands.
   const focusNext = useRef<Field | null>(null);
   useEffect(() => {
     const target = focusNext.current;
@@ -66,13 +58,11 @@ export function SubtaskEditor({
       const [start, end] = target.selection ?? [element.value.length, element.value.length];
       element.setSelectionRange(start, end);
     }
-    // Keep the field above the on-screen keyboard.
     element.scrollIntoView({ block: "nearest" });
   });
 
   const full = lines.length >= MAX_SUBTASKS;
   const done = lines.filter((line) => line.done).length;
-  // Every field in reading order, for the arrow keys and Enter.
   const fields: Field[] = [
     ...lines.flatMap((line) => [
       { key: line.key },
@@ -121,7 +111,6 @@ export function SubtaskEditor({
     focusNext.current = target ? { key: target } : null;
   };
 
-  // For moves between fields that already exist, which don't re-render.
   const focusNow = (field: Field | undefined) => {
     const element = field && fieldFor(field);
     if (!element) return;
@@ -137,7 +126,6 @@ export function SubtaskEditor({
     }
   };
 
-  // A blank description closes; the title takes focus.
   const leaveNote = (line: SubtaskLine) => {
     if (line.description.trim()) focusNow({ key: line.key });
     else {
@@ -154,16 +142,13 @@ export function SubtaskEditor({
     const line = lines.find((item) => item.key === key);
     const at = fields.findIndex((field) => field.key === key && !!field.note === isNote);
     if (event.key === "Enter") {
-      // Never submit the task from a subtask field, except on purpose with ⌘/Ctrl+Enter.
       if (event.metaKey || event.ctrlKey) {
         event.preventDefault();
         target.form?.requestSubmit();
         return;
       }
-      // Shift+Enter starts a new line in a description.
       if (isNote && event.shiftKey) return;
       event.preventDefault();
-      // Shift+Enter opens a line's description, or adds the typed line and opens its one.
       if (event.shiftKey) {
         if (key === "add") addTitles([pending], true);
         else if (line) openNote(line);
@@ -180,7 +165,6 @@ export function SubtaskEditor({
         event.preventDefault();
         focusNow(fields[at - 1]);
       } else if (line && !line.description) {
-        // A line with a description is only removed with its ✕.
         event.preventDefault();
         const index = lines.indexOf(line);
         onLinesChange(lines.filter((item) => item !== line));
@@ -190,7 +174,6 @@ export function SubtaskEditor({
       }
     } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       const up = event.key === "ArrowUp";
-      // A description keeps the arrows until the caret reaches its start or end.
       if (
         isNote &&
         (target.selectionStart !== target.selectionEnd ||
@@ -202,11 +185,9 @@ export function SubtaskEditor({
       event.preventDefault();
       focusNow(next);
     } else if (event.key === "Escape" && (isNote || key === "add")) {
-      // Either way the dialog stays open.
       event.preventDefault();
       event.stopPropagation();
       if (isNote && line) leaveNote(line);
-      // Clear, then close the add row.
       else if (pending) onPendingChange("");
       else {
         onAddingChange(false);
@@ -255,8 +236,6 @@ export function SubtaskEditor({
                 key={line.key}
                 className={`${styles["subtask-item"]} ${line.id ? "" : styles.added}`}
                 onBlur={(event) => {
-                  // An empty description closes once focus moves elsewhere. Without a
-                  // target, focus was lost to a re-render, so leave it.
                   if (
                     event.relatedTarget &&
                     !event.currentTarget.contains(event.relatedTarget) &&
@@ -344,7 +323,6 @@ export function SubtaskEditor({
             onPaste={(event) => {
               const text = event.clipboardData.getData("text");
               if (!/\r?\n/.test(text)) return;
-              // A pasted list becomes one subtask per line.
               event.preventDefault();
               addTitles([pending, ...text.split(/\r?\n/)]);
             }}

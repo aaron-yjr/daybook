@@ -9,7 +9,6 @@ import {
 } from "@/app/lib/quick-add";
 import type { Project, Recurrence } from "@/app/lib/tasks";
 
-// A Tuesday. Every expectation below is relative to it unless a case passes its own `today`.
 const TODAY = "2026-10-20";
 
 const PROJECTS: Project[] = [
@@ -22,7 +21,6 @@ const PROJECTS: Project[] = [
 const parse = (text: string, options: ParseOptions = {}) =>
   parseTitle(text, { today: TODAY, dayFirst: true, projects: PROJECTS, ...options });
 
-// The phrase must be recognised whole, not just a word inside it.
 function expectWhole<K extends "date" | "repeat">(text: string, kind: K, options?: ParseOptions) {
   const token = tokenOf(parse(text, options), kind);
   expect(token, `"${text}" should be a ${kind}`).toMatchObject({ text });
@@ -48,7 +46,6 @@ describe("dates", () => {
   it.each([
     ["monday", "2026-10-26"],
     ["mon", "2026-10-26"],
-    // The same weekday as today means next week, never today.
     ["tuesday", "2026-10-27"],
     ["tue", "2026-10-27"],
     ["tues", "2026-10-27"],
@@ -96,15 +93,12 @@ describe("dates", () => {
 
   describe("around the weekend", () => {
     it.each([
-      // Saturday
       ["this weekend", "2026-10-24", "2026-10-24"],
       ["next weekend", "2026-10-24", "2026-10-31"],
-      // Sunday: this weekend is today, next weekend starts in six days.
       ["this weekend", "2026-10-25", "2026-10-25"],
       ["next weekend", "2026-10-25", "2026-10-31"],
       ["next week", "2026-10-25", "2026-10-26"],
       ["friday next week", "2026-10-25", "2026-10-30"],
-      // Monday: next week is a week away, not today.
       ["next week", "2026-10-26", "2026-11-02"],
       ["monday next week", "2026-10-26", "2026-11-02"],
     ])("%j on %s → %s", (text, today, date) => {
@@ -160,7 +154,6 @@ describe("dates", () => {
     ["oct 26", "2026-10-26"],
     ["October 26", "2026-10-26"],
     ["oct 26th", "2026-10-26"],
-    // Today still counts; a date already gone this year means next year.
     ["oct 20", "2026-10-20"],
     ["oct 19", "2027-10-19"],
     ["jan 5", "2027-01-05"],
@@ -172,7 +165,6 @@ describe("dates", () => {
     ["1st nov", "2026-11-01"],
     ["3 nov 2027", "2027-11-03"],
     ["2nd of may, 2028", "2028-05-02"],
-    // A leap day without a year is the next one.
     ["feb 29", "2028-02-29"],
   ])("month and day %j → %s", (text, date) => {
     expect(expectWhole(text, "date").date).toBe(date);
@@ -240,7 +232,6 @@ describe("repeats", () => {
     ["every yr", { interval: 1, unit: "year" }],
     ["every 2 years", { interval: 2, unit: "year" }],
     ["every 10 yrs", { interval: 10, unit: "year" }],
-    // Out-of-range counts are clamped by normalizeRecurrence.
     ["every 0 days", { interval: 1, unit: "day" }],
   ])("interval %j", (text, recurrence) => {
     expect(expectWhole(text, "repeat").recurrence).toEqual(recurrence);
@@ -264,10 +255,8 @@ describe("repeats", () => {
     ["every mon, wed, and fri", week(1, [1, 3, 5])],
     ["every tue & thu", week(1, [2, 4])],
     ["every tues&thurs", week(1, [2, 4])],
-    // Weekdays are sorted and de-duplicated.
     ["every sat, sun", week(1, [0, 6])],
     ["every fri, mon, fri", week(1, [1, 5])],
-    // All seven days is just daily.
     ["every mon, tue, wed, thu, fri, sat, sun", { interval: 1, unit: "day" }],
   ])("weekdays %j", (text, recurrence) => {
     expect(expectWhole(text, "repeat").recurrence).toEqual(recurrence);
@@ -278,7 +267,6 @@ describe("repeats", () => {
     ["every other mon", week(2, [1])],
     ["every other tue and thu", week(2, [2, 4])],
     ["every other sat, sun", week(2, [0, 6])],
-    // Seven days every other week stays weekly, not daily.
     ["every other mon, tue, wed, thu, fri, sat, sun", week(2, [0, 1, 2, 3, 4, 5, 6])],
   ])("every other weekday %j", (text, recurrence) => {
     expect(expectWhole(text, "repeat").recurrence).toEqual(recurrence);
@@ -325,7 +313,6 @@ describe("projects", () => {
     ["#work", "work", "Work"],
     ["#WORK", "work", "Work"],
     ["#side", "side", "Side"],
-    // The longest project name wins over a shorter prefix.
     ["#side hustle", "side-hustle", "Side Hustle"],
     ["#Side-Hustle", "side-hustle", "Side Hustle"],
     ["#side_hustle", "side-hustle", "Side Hustle"],
