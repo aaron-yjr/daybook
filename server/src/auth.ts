@@ -3,7 +3,9 @@ import { Router, type CookieOptions } from "express";
 import { decodeIdToken, generateCodeVerifier, generateState, Google } from "arctic";
 import { HttpError } from "./http-error";
 import { send } from "./send";
-import { createSession, deleteSession, getSessionUser, upsertGoogleUser } from "./users-repo";
+import { applyChanges } from "./changes-repo";
+import { sampleChanges } from "./sample-data";
+import { createGuestUser, createSession, deleteSession, getSessionUser, upsertGoogleUser } from "./users-repo";
 
 const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI } = process.env;
 if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !GOOGLE_REDIRECT_URI) {
@@ -67,6 +69,16 @@ authRouter.get("/google/callback", async (req, res) => {
     const session = await createSession(user.id);
     res.cookie(SESSION_COOKIE, session.id, { ...cookieBase, expires: session.expiresAt });
     res.redirect(FRONTEND_ORIGIN);
+});
+
+// "Try as guest": a brand-new user with no Google account, signed in like any other. POST, not a
+// link: it creates something, and GETs can be fired by prefetchers and crawlers without a click.
+authRouter.post("/guest", async (req, res) => {
+    const user = await createGuestUser();
+    await applyChanges(sampleChanges(), user.id);
+    const session = await createSession(user.id);
+    res.cookie(SESSION_COOKIE, session.id, { ...cookieBase, expires: session.expiresAt });
+    send(res, user, 201);
 });
 
 // Who is signed in? The frontend calls this on load to decide between the app and a sign-in screen.

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { pool } from "./db";
 
-export type User = { id: string; email: string; name: string | null };
+export type User = { id: string; email: string | null; name: string | null };
 
 // How long a sign-in lasts before the user has to sign in again.
 export const SESSION_DAYS = 30;
@@ -40,4 +40,13 @@ export async function getSessionUser(sessionId: string): Promise<User | undefine
 
 export async function deleteSession(sessionId: string): Promise<void> {
     await pool.query(`DELETE FROM sessions WHERE id = $1`, [sessionId]);
+}
+
+export async function createGuestUser(): Promise<User> {
+    const { rows } = await pool.query<User>(`
+        INSERT INTO users (name)
+        VALUES ('Guest')
+        RETURNING id, email, name;
+    `);
+    return rows[0];
 }

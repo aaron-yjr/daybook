@@ -346,64 +346,30 @@ export function seedSnapshot(): Snapshot {
   const projects = [
     { id: "personal", name: "Personal" },
     { id: "work", name: "Work" },
-    { id: "learning", name: "Learning" },
+    { id: "home", name: "Home" },
   ];
+  // [title, description, project, due in days (null = no date), priority, done, repeat]
   const items: Array<
     [string, string, string | null, number | null, Priority, boolean?, Recurrence?]
   > = [
-    [
-      "Make room for a little focus",
-      "Choose the one thing that would make today feel like a good day.",
-      "personal",
-      0,
-      1,
-    ],
-    [
-      "Review the website direction",
-      "A fresh pair of eyes before the next iteration.",
-      "work",
-      0,
-      2,
-    ],
-    [
-      "Spend 30 minutes learning something new",
-      "Pick up where you left off. Small steps count.",
-      "learning",
-      0,
-      3,
-    ],
-    ["Get outside for a walk", "", "personal", 0, null],
-    [
-      "Send the project update",
-      "Share progress and the next steps.",
-      "work",
-      -1,
-      2,
-    ],
-    ["Plan the week ahead", "", "personal", 1, 3, false, { interval: 1, unit: "week" }],
-    [
-      "Explore React Server Components",
-      "Understand where the client meets the server.",
-      "learning",
-      2,
-      2,
-    ],
-    ["Collect inspiration for the next project", "", "work", 3, null],
-    ["Try that new coffee place", "", null, null, null],
-    [
-      "A book to read next",
-      "Save a recommendation when something catches your eye.",
-      null,
-      null,
-      null,
-    ],
-    ["Clear a little space on your desk", "", "personal", 0, null, true],
+    ["Pay credit card bill", "", "personal", 0, 1],
+    ["Send invoice to client", "", "work", -1, 1],
+    ["Finish Q4 report slides", "Waiting on the numbers from finance", "work", 0, 2],
+    ["Reply to landlord about the aircon", "Servicing can come Sat or Sun morning", "home", 0, 3],
+    ["Gym", "", "personal", 0, null, false, { interval: 2, unit: "day" }],
+    ["Grocery run", "", "home", 1, null, false, { interval: 1, unit: "week" }],
+    ["1:1 with manager", "", "work", 2, null],
+    ["Book dentist appointment", "", "personal", 3, 3],
+    ["Return the shoes that don't fit", "", null, null, null],
+    ["Books to read", "Project Hail Mary, Tomorrow and Tomorrow and Tomorrow", null, null, null],
+    ["Change bedsheets", "", "home", 0, null, true],
   ];
-  const subtasks = ["Check the calendar", "Pick three priorities"].map((title, i) => ({
+  // Under "Grocery run" (sample-5): a subtask shares its parent's project.
+  const subtasks = ["Eggs", "Oat milk", "Bananas"].map((title, i) => ({
     id: `sample-child-${i}`,
     title,
     description: "",
-    project_id: "personal",
+    project_id: "home",
     due_date: null,
     priority: null,
     recurrence: null,

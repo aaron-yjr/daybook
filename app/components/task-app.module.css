@@ -421,6 +421,16 @@
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
+/* Full width and the same height as the Google button, so the two stack as a pair. */
+:global(.button).guest-button {
+  width: 100%;
+  min-height: 44px;
+  font-size: 14px;
+}
+.sign-in-card .sign-in-error {
+  color: var(--warning-text);
+  margin: 0;
+}
 .storage-error {
   font-size: 12px;
   color: var(--warning-text);

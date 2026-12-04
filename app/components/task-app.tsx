@@ -90,6 +90,7 @@ const blankDraft = (): TaskDraft => ({
 
 export default function TaskApp() {
   const store = useTasks();
+  const [guest, setGuest] = useState<"idle" | "pending" | "failed">("idle");
   const [view, setView] = useState<View>("today");
   const [today, setToday] = useState("");
   const [drawer, setDrawer] = useState(false);
@@ -713,6 +714,25 @@ export default function TaskApp() {
             <GoogleMark />
             Sign in with Google
           </a>
+          <button
+            type="button"
+            className={`button secondary ${styles["guest-button"]}`}
+            disabled={guest === "pending"}
+            onClick={() => {
+              setGuest("pending");
+              store.signInAsGuest().then(
+                () => setGuest("idle"),
+                () => setGuest("failed"),
+              );
+            }}
+          >
+            {guest === "pending" ? "Setting up…" : "Try as guest"}
+          </button>
+          {guest === "failed" && (
+            <p role="alert" className={styles["sign-in-error"]}>
+              Couldn&apos;t reach the server. Try again in a moment.
+            </p>
+          )}
         </div>
       </main>
     );

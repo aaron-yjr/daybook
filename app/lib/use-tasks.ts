@@ -6,6 +6,7 @@ import {
   fetchSnapshot,
   isSignedOut,
   sendChanges,
+  signInAsGuest as apiSignInAsGuest,
   signOut as apiSignOut,
   type User,
 } from "./api";
@@ -93,6 +94,17 @@ export function useTasks() {
       );
   }
 
+  // Throws if the server can't be reached, so the sign-in screen can say so.
+  async function signInAsGuest() {
+    const me = await apiSignInAsGuest();
+    const loaded = await fetchSnapshot();
+    currentData.current = loaded;
+    setData(loaded);
+    canSave.current = true;
+    setStorageError("");
+    setUser(me);
+  }
+
   async function signOut() {
     // Let pending saves finish first, so sign-out doesn't cut one off.
     await saving.current;
@@ -156,6 +168,7 @@ export function useTasks() {
     tasks,
     ready,
     user,
+    signInAsGuest,
     signOut,
     storageError,
     saveTask,

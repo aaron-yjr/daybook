@@ -7,7 +7,8 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 // A plain link, not fetch: sign-in moves the whole page to Google and back.
 export const SIGN_IN_URL = `${API_URL}/auth/google`;
 
-export type User = { id: string; email: string; name: string | null };
+// Guests have no email; Google users always have one.
+export type User = { id: string; email: string | null; name: string | null };
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -37,6 +38,12 @@ export async function fetchMe(): Promise<User | null> {
     if (isSignedOut(error)) return null;
     throw error;
   }
+}
+
+// Creates a guest user with sample tasks and signs this browser in as them (the response sets
+// the session cookie). fetch, not a link: nothing leaves the page.
+export function signInAsGuest() {
+  return request<User>("/auth/guest", { method: "POST" });
 }
 
 export function signOut() {

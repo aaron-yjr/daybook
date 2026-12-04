@@ -413,7 +413,7 @@ A step-by-step path from "Express hello world" to a real backend for Daybook. Ea
 - [x] Set `user_id` from `req.user` on create. Never take it from the request body (mass assignment again).
 - [x] Add `WHERE user_id = $1` to every read, update and delete in the repository.
 - [x] Test with two Google accounts: neither can see, edit or delete the other's tasks, even by guessing ids.
-- [ ] Guest sign-in: "Try as guest" creates a fresh user with sample tasks and a normal session (POST /auth/guest; `google_id` becomes optional). Each guest gets their own sandbox, and nobody sees anyone else's data.
+- [x] Guest sign-in: "Try as guest" creates a fresh user with sample tasks and a normal session (POST /auth/guest; `google_id` becomes optional). Each guest gets their own sandbox, and nobody sees anyone else's data.
 
 **You're done when:** the two-account test passes for every route.
 
@@ -426,6 +426,7 @@ Each of these is its own mini-roadmap, to break down when you get here:
 - Projects routes (`/projects`)
 - Subtasks and recurrence rules on the server
 - Automated tests for the API
+- Guest cleanup: delete guests (and, by cascade, their tasks) after a while, and rate-limit POST /auth/guest so a bot can't fill the users table
 - Failed saves: refetch from the server after a failed `/changes`, so the screen matches what's really saved (later, maybe an outbox that retries offline changes)
 - Scheduled work sessions and the calendar
 - Reading Google Calendar (read-only scope, building on Stage 16's Google sign-in)
