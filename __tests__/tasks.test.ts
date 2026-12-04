@@ -183,6 +183,6 @@ describe("parseSnapshot", () => {
       saved(6, [task("a", { deleted_at: EARLIER }), task("b", { parent_id: "a" })]),
     ],
   ])("rejects %s", (_, raw) => {
-    expect(() => parseSnapshot(raw)).toThrow();
+    expect(() => parseSnapshot(raw, Date.parse("2026-10-20T00:00:00.000Z"))).toThrow();
   });
 });
