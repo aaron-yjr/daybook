@@ -18,12 +18,12 @@ const TaskRow = z.object({
     completed_at: z.iso.datetime().nullable(),
     created_at: z.iso.datetime(),
     updated_at: z.iso.datetime(),
-    deleted_at: z.iso.datetime().nullable(),
+    deleted_at: z.iso.datetime().nullable()
 });
 
 const ProjectRow = z.object({
     id: z.uuid(),
-    name: z.string().trim().min(1),
+    name: z.string().trim().min(1)
 });
 
 // The body of POST /changes: the rows one frontend action inserted or changed, plus the ids of
@@ -31,7 +31,7 @@ const ProjectRow = z.object({
 export const Changes = z.object({
     tasks: z.array(TaskRow).max(500),
     projects: z.array(ProjectRow).max(100),
-    removedProjects: z.array(z.uuid()).max(100),
+    removedProjects: z.array(z.uuid()).max(100)
 });
 
 export type TaskRow = z.infer<typeof TaskRow>;

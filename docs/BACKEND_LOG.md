@@ -140,3 +140,10 @@
 - Concepts that clicked: HTTP redirects (302 + Location; browsers follow, curl needs -L); state vs login CSRF (the attacker can write the URL but not your cookies); PKCE; middleware order decides what's protected.
 - Notes: sessions last 30 days, fixed (no sliding expiry); expired rows aren't cleaned up yet. Existing tasks/projects have no owner yet.
 - Next: Stage 17 (per-user data: user_id on tasks/projects, every query filtered, /changes must check ownership).
+
+## 2026-12-04: Stage 17 (per-user data)
+- Done: Migration 003 adds `user_id` to tasks and projects (add nullable → backfill with the first user → SET NOT NULL; ON DELETE CASCADE). `user_id` comes from `res.locals.user.id` (the session), never from the body: it's not in the zod schemas, so a client-sent one is stripped. Every query in tasks-repo and changes-repo filters by `user_id`; both upserts end with `DO UPDATE ... WHERE tasks.user_id = $13` (projects: `$3`), and project deletes check the owner. Two-user test with a hand-made user + session ("mallory-session") and curl: her list is `[]`, GET/DELETE on my task → 404, and a `/changes` overwrite → 204 but nothing changed.
+- Bugs hit: `REFERENCES user` (reserved word; the table is `users`); `SELECT user_id FROM users` in the backfill silently read the outer `tasks.user_id` (correlated subquery) → NULL; `user_id` destructured from `Changes` (the body) and added to the zod schemas → 400; `user_id = EXCLUDED.user_id` in the SET list would let anyone steal a row; `userId` as a SQL column name.
+- Concepts that clicked: owner comes from the session; 404 not 403 (don't leak existence); filtering in the query means no route can forget the check; a session is just a row, so whoever holds the id is that user.
+- Notes: `/changes` doesn't check that project_id/parent_id belong to the caller (FK only checks existence). A failed save leaves optimistic changes on screen until reload (added "resync" to Stage 18). Mallory's test user is still in the DB.
+- Next: guest sign-in (POST /auth/guest, google_id nullable, sample tasks, a "Try as guest" button).

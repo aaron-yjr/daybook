@@ -57,14 +57,14 @@ app.use(async (req, res, next) => {
 })
 
 app.get("/projects", async (req, res) => {
-    send(res, await listProjects());
+    send(res, await listProjects(res.locals.user.id));
 });
 
 // The frontend's sync route: it sends the rows each action changed (see app/lib/mutations.ts),
 // and they're written in one transaction. 204 = done, nothing to send back.
 app.post("/changes", async (req, res) => {
     const changes = parseBody(Changes, req.body);
-    await applyChanges(changes);
+    await applyChanges(changes, res.locals.user.id);
     res.sendStatus(204);
 });
 
@@ -77,12 +77,12 @@ app.param("id", (req, res, next, id) => {
 });
 
 app.get("/tasks", async (req, res) => {
-    const tasks = await listTasks();
+    const tasks = await listTasks(res.locals.user.id);
     send(res, tasks);
 });
 
 app.get("/tasks/:id", async (req, res) => {
-    const task = await getTask(req.params.id);
+    const task = await getTask(req.params.id, res.locals.user.id);
     if (!task || task.deleted_at) {
         throw new HttpError(404, "Task not found");
     }
@@ -95,18 +95,18 @@ app.post("/tasks", async (req, res) => {
 
     // Data rule: a parent must exist, not be deleted, and be top-level (subtasks are one level deep).
     if (sanitisedTask.parent_id !== null) {
-        const parent = await getTask(sanitisedTask.parent_id);
+        const parent = await getTask(sanitisedTask.parent_id, res.locals.user.id);
         if (!parent || parent.parent_id !== null) {
             throw new HttpError(400, "Invalid task", {parent_id: "task with parent_id cannot be found"});
         }
     }
 
-    const taskResponse = await createTask(sanitisedTask);
+    const taskResponse = await createTask(sanitisedTask, res.locals.user.id);
     send(res, taskResponse, 201);
 })
 
 app.put("/tasks/:id", async (req, res) => {
-    const taskToUpdate = await getTask(req.params.id);
+    const taskToUpdate = await getTask(req.params.id, res.locals.user.id);
     if (!taskToUpdate) {
         throw new HttpError(404, "Task not found");
     }
@@ -117,7 +117,7 @@ app.put("/tasks/:id", async (req, res) => {
         throw new HttpError(400, "Invalid task", {parent_id: "can't be changed"});
     }
 
-    const updatedTask = await updateTask(req.params.id, sanitisedTask);
+    const updatedTask = await updateTask(req.params.id, sanitisedTask, res.locals.user.id);
     if (!updatedTask) {
         throw new HttpError(404, "Task not found");
     }
@@ -126,13 +126,13 @@ app.put("/tasks/:id", async (req, res) => {
 });
 
 app.delete("/tasks/:id", async (req, res) => {
-    const taskToDelete = await getTask(req.params.id);
+    const taskToDelete = await getTask(req.params.id, res.locals.user.id);
 
     if (!taskToDelete) {
         throw new HttpError(404, "Task not found");
     }
 
-    const deletedTasks = await deleteTask(req.params.id);
+    const deletedTasks = await deleteTask(req.params.id, res.locals.user.id);
     if (!deletedTasks) {
         throw new HttpError(404, "Task not found");
     }
@@ -141,7 +141,7 @@ app.delete("/tasks/:id", async (req, res) => {
 });
 
 app.post("/tasks/:id/complete", async (req, res) => {
-    const taskToComplete = await getTask(req.params.id);
+    const taskToComplete = await getTask(req.params.id, res.locals.user.id);
 
     if (!taskToComplete) {
         throw new HttpError(404, "Task not found");
@@ -152,7 +152,7 @@ app.post("/tasks/:id/complete", async (req, res) => {
         return;
     }
 
-    const completedTasks = await completeTask(req.params.id);
+    const completedTasks = await completeTask(req.params.id, res.locals.user.id);
     if (!completedTasks) {
         throw new HttpError(404, "Task not found");
     }
@@ -161,7 +161,7 @@ app.post("/tasks/:id/complete", async (req, res) => {
 })
 
 app.post("/tasks/:id/reopen", async (req, res) => {
-    const taskToReopen = await getTask(req.params.id);
+    const taskToReopen = await getTask(req.params.id, res.locals.user.id);
 
     if (!taskToReopen) {
         throw new HttpError(404, "Task not found");
@@ -174,7 +174,7 @@ app.post("/tasks/:id/reopen", async (req, res) => {
         return;
     }
 
-    const reopenedTask = await reopenTasks(req.params.id);
+    const reopenedTask = await reopenTasks(req.params.id, res.locals.user.id);
     if (!reopenedTask) {
         throw new HttpError(404, "Task not found");
     }
