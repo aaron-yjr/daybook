@@ -27,7 +27,6 @@ import styles from "./task-row.module.css";
 
 const minute = (timestamp: string) => timestamp.slice(0, 16);
 
-// Text with search matches marked.
 function Highlighted({ text, terms }: { text: string; terms?: string[] }) {
   const ranges = terms ? matchRanges(text, terms) : [];
   if (!ranges.length) return text;
@@ -63,16 +62,11 @@ export function TaskRow({
 }: {
   task: Task;
   project?: Project;
-  // A subtask shown on its own, away from its parent: shown as a breadcrumb.
   parent?: Task | null;
-  // A subtask nested under its parent: compact, and without the parent's project.
   subtask?: boolean;
   progress?: { done: number; total: number };
-  // The nested list of subtasks, with its collapse state.
   subtasks?: { expanded: boolean; onToggle: () => void; children: ReactNode };
-  // Search terms to highlight.
   terms?: string[];
-  // The next occurrence that just replaced a completed recurring task.
   rolledOver?: boolean;
   onRolledOver?: () => void;
   onToggle: () => void;
@@ -82,7 +76,6 @@ export function TaskRow({
 }) {
   const metadataId = useId();
   const subtasksId = useId();
-  // A subtask completed together with its shown parent doesn't repeat the parent's time.
   const showCompletion =
     !!task.completed_at &&
     !(subtask && parent?.completed_at && minute(parent.completed_at) === minute(task.completed_at));

@@ -121,7 +121,6 @@
 .section-heading + .task-list {
   margin-top: 12px;
 }
-/* All tasks: every day in a row, grouped by month. */
 .day-list {
   display: flex;
   flex-direction: column;
@@ -138,7 +137,6 @@
 .day-section + .day-section {
   margin-top: 26px;
 }
-/* An empty day is just its heading, a quiet place to plan into. */
 .empty-day + .empty-day {
   margin-top: 6px;
 }
@@ -148,7 +146,6 @@
   color: var(--muted);
   border-bottom-color: var(--subtle-border);
 }
-/* Where the tasks end: a centred rule between days, so it doesn't read as one. */
 .end-of-tasks {
   margin: 32px 0 26px;
   text-align: center;

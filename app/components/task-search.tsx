@@ -14,14 +14,11 @@ export function TaskSearch({
   ref?: Ref<HTMLInputElement>;
   value: string;
   onChange: (value: string) => void;
-  // The view being searched, e.g. "Today".
   scope: string;
-  // Null when not searching.
   resultCount: number | null;
 }) {
   const id = useId();
   const [announcement, setAnnouncement] = useState("");
-  // Announce the result count once it settles, not on every keystroke.
   useEffect(() => {
     const timer = window.setTimeout(
       () =>
@@ -65,13 +62,11 @@ export function TaskSearch({
           if (event.nativeEvent.isComposing) return;
           const input = event.currentTarget;
           if (event.key === "Escape") {
-            // First Escape clears, the next one leaves the field.
             event.preventDefault();
             if (input.value) onChange("");
             else input.blur();
           } else if (event.key === "Enter") {
             event.preventDefault();
-            // Dismiss the on-screen keyboard; results are already live.
             if (window.matchMedia("(pointer: coarse)").matches) input.blur();
           }
         }}

@@ -21,14 +21,11 @@ import { getSessionUser } from "@/server/src/users-repo";
 
 const app = express();
 
-// CORS: the browser only lets the page on FRONTEND_ORIGIN read our responses if we say so.
-// For a JSON POST it first sends an OPTIONS "preflight" asking permission, answered here.
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN ?? "http://localhost:3000";
 app.use((req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", FRONTEND_ORIGIN);
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-    // Lets the page send its session cookie with fetch (it must also pass credentials: "include").
     res.setHeader("Access-Control-Allow-Credentials", "true");
     if (req.method === "OPTIONS") {
         res.sendStatus(204);
@@ -38,7 +35,7 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json());
-app.use(cookieParser());   // fills req.cookies from the Cookie header
+app.use(cookieParser());
 app.use("/auth", authRouter);
 
 app.get("/health/db", async (req, res) => {
@@ -60,8 +57,6 @@ app.get("/projects", async (req, res) => {
     send(res, await listProjects(res.locals.user.id));
 });
 
-// The frontend's sync route: it sends the rows each action changed (see app/lib/mutations.ts),
-// and they're written in one transaction. 204 = done, nothing to send back.
 app.post("/changes", async (req, res) => {
     const changes = parseBody(Changes, req.body);
     await applyChanges(changes, res.locals.user.id);
@@ -69,7 +64,6 @@ app.post("/changes", async (req, res) => {
 });
 
 app.param("id", (req, res, next, id) => {
-    // if id isn't a valid UUID → throw a 404
     if (!z.uuid().safeParse(id).success) {
         throw new HttpError(404, "Task not found");
     }
@@ -90,10 +84,8 @@ app.get("/tasks/:id", async (req, res) => {
 });
 
 app.post("/tasks", async (req, res) => {
-    // Shape check: throws a 400 with per-field errors if the body is wrong.
     const sanitisedTask = parseBody(TaskInput, req.body);
 
-    // Data rule: a parent must exist, not be deleted, and be top-level (subtasks are one level deep).
     if (sanitisedTask.parent_id !== null) {
         const parent = await getTask(sanitisedTask.parent_id, res.locals.user.id);
         if (!parent || parent.parent_id !== null) {
@@ -182,18 +174,14 @@ app.post("/tasks/:id/reopen", async (req, res) => {
     send(res, reopenedTask);
 })
 
-// Error handler: must come after every route. Express sends anything a route throws here.
-// It has 4 parameters (err, req, res, next); that's how Express knows it's an error handler.
 const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
-    // Cases 1 and 2: errors we threw on purpose. They carry their own status, message and fields.
     if (err instanceof HttpError) {
         res.status(err.status).json({error: {message: err.message, fields: err.fields}});
         return;
     }
 
-    // Case 3: anything else is a bug in our code.
-    console.error(err);                                                     // for you: the full error in the server terminal
-    res.status(500).json({error: {message: "Something went wrong"}});   // for the client: nothing about our code
+    console.error(err);
+    res.status(500).json({error: {message: "Something went wrong"}});
 };
 app.use(errorHandler);
 

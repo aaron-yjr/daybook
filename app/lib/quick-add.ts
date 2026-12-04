@@ -9,8 +9,6 @@ import {
   type Recurrence,
 } from "./tasks";
 
-// Typed quick-add: dates, repeats, #project and p1–p4 recognised inside a task title.
-
 export type TitleToken = { start: number; end: number; text: string } & (
   | { kind: "date"; date: string }
   | { kind: "repeat"; recurrence: Recurrence }
@@ -21,9 +19,7 @@ export type TokenKind = TitleToken["kind"];
 
 export type ParseOptions = {
   projects?: Project[];
-  // Injectable so parsing never depends on the real clock in checks.
   today?: string;
-  // 26/10 vs 10/26; defaults to the browser locale.
   dayFirst?: boolean;
 };
 
@@ -46,7 +42,6 @@ const WEEKDAY_WORDS: Record<string, number> = {
   sat: 6,
   saturday: 6,
 };
-// Bare "sun" is too common in ordinary text ("sun cream"); "sunday", "next sun" and "every sun" still work.
 const DAY_WORDS = Object.keys(WEEKDAY_WORDS).filter((word) => word !== "sun");
 const MONTHS: Record<string, number> = {
   jan: 1,
@@ -97,7 +92,6 @@ const NUMBER_WORDS: Record<string, number> = {
   eleven: 11,
   twelve: 12,
 };
-// "wks", "mos" and "yrs" are the plural "s" on top of these.
 const UNIT_WORDS: Record<string, Recurrence["unit"]> = {
   day: "day",
   week: "week",
@@ -117,10 +111,8 @@ const MONTH = alternation(Object.keys(MONTHS));
 const ORDINAL = "(?:st|nd|rd|th)?";
 const NUMBER_WORD = alternation(Object.keys(NUMBER_WORDS));
 const UNIT = alternation(Object.keys(UNIT_WORDS));
-// A count of units ahead: "2", "two", or "a"/"an" for one.
 const AHEAD = `[1-9]\\d?|an?|${NUMBER_WORD}`;
 
-// A token must stand alone: not inside a word, a URL path, an email, a time or a contraction.
 const START = "(?<![\\p{L}\\p{N}_@#/.:'’-])";
 const END = "(?![\\p{L}\\p{N}_]|[@#/.:'’-][\\p{L}\\p{N}])";
 const OPAQUE = /\b(?:https?:\/\/|www\.)\S+|[^\s@]+@[^\s@]+\.[^\s@]+/giu;
@@ -136,7 +128,6 @@ const DATE_PATTERN = `(?<date>${[
   `in\\s+(?<inN>${AHEAD})\\s+(?<inUnit>${UNIT})s?`,
   `(?<laterN>${AHEAD})\\s+(?<laterUnit>${UNIT})s?\\s+(?:later|from\\s+now)`,
   "(?<dayAfter>(?:the\\s+)?day\\s+after\\s+(?:tomorrow|tmr))",
-  // Before the bare weekday, so "friday next week" isn't read as "friday".
   `(?<weekOfDay>${WEEKDAY})\\s+next\\s+week`,
   "next\\s+(?<nextSpan>weekend|week|month)",
   `next\\s+(?<nextDay>${WEEKDAY})`,
@@ -148,7 +139,6 @@ const DATE_PATTERN = `(?<date>${[
 ].join("|")})`;
 
 const escapeRegExp = (text: string) => text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
-// "Side Hustle" can be typed as #side hustle, #Side-Hustle or #side_hustle.
 const projectKey = (name: string) => name.toLowerCase().replace(/[\s_-]+/g, " ").trim();
 
 const patternCache = new Map<string, RegExp>();
@@ -163,7 +153,6 @@ function tokenPattern(projects: Project[]) {
     const project = names.length
       ? `#(?<project>${names.map((name) => name.split(/\s+/).map(escapeRegExp).join("[\\s_-]+")).join("|")})`
       : null;
-    // At the same position: project, then priority, then repeat, then date.
     const kinds = [project, PRIORITY_PATTERN, REPEAT_PATTERN, DATE_PATTERN].filter(Boolean);
     pattern = new RegExp(`${START}(?:${kinds.join("|")})${END}`, "giu");
     patternCache.set(cacheKey, pattern);
@@ -187,7 +176,6 @@ export function dayFirstLocale() {
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
-// A date without a year is the next time it comes round, from today.
 function calendarDate(month: number, day: number, year: string | undefined, today: string) {
   if (year) {
     const full = year.length === 2 ? 2000 + Number(year) : Number(year);
@@ -202,7 +190,6 @@ function calendarDate(month: number, day: number, year: string | undefined, toda
   return null;
 }
 
-// The coming Saturday, or today's weekend if it is already Saturday or Sunday.
 function thisWeekend(today: string) {
   const day = weekday(today);
   return day === 6 || day === 0 ? today : addDays(today, 6 - day);
@@ -257,7 +244,6 @@ function dateFromGroups(groups: Groups, today: string, dayFirst: boolean): strin
   }
   if (groups.dayAfter) return addDays(today, 2);
   if (groups.weekOfDay) {
-    // Weeks start on Monday, as in "next week", so "sunday next week" ends that week.
     const monday = nextWeekdayFrom(today, 1);
     return addDays(monday, (WEEKDAY_WORDS[groups.weekOfDay.toLowerCase()] + 6) % 7);
   }
@@ -266,7 +252,6 @@ function dateFromGroups(groups: Groups, today: string, dayFirst: boolean): strin
     if (span === "week") return nextWeekdayFrom(today, 1);
     if (span === "weekend") {
       const day = weekday(today);
-      // On a Sunday this weekend's Saturday was yesterday.
       const saturday = day === 0 ? addDays(today, -1) : thisWeekend(today);
       return addDays(saturday, 7);
     }
@@ -279,7 +264,6 @@ function dateFromGroups(groups: Groups, today: string, dayFirst: boolean): strin
   if (groups.dmM)
     return calendarDate(MONTHS[groups.dmM.toLowerCase()], Number(groups.dmD), groups.dmY, today);
   if (groups.numA) {
-    // "1/2 cup" and "3/4" are fractions: a numeric date needs a two-digit part or a year.
     if (!groups.numY && groups.numA.length < 2 && groups.numB!.length < 2) return null;
     const [day, month] = dayFirst
       ? [groups.numA, groups.numB!]
@@ -296,7 +280,6 @@ function dateFromGroups(groups: Groups, today: string, dayFirst: boolean): strin
   return null;
 }
 
-// Every recognised token in a title: the last valid match of each kind, in title order.
 export function parseTitle(text: string, options: ParseOptions = {}): TitleToken[] {
   const projects = options.projects ?? [];
   const today = options.today ?? localDate();
@@ -330,7 +313,6 @@ export function parseTitle(text: string, options: ParseOptions = {}): TitleToken
   return [...latest.values()].sort((a, b) => a.start - b.start);
 }
 
-// Stable identity for dismissing a token: its kind plus the words typed.
 export const tokenKey = (token: TitleToken) => `${token.kind}:${token.text.toLowerCase()}`;
 
 export function tokenOf<K extends TokenKind>(tokens: TitleToken[], kind: K) {
@@ -339,7 +321,6 @@ export function tokenOf<K extends TokenKind>(tokens: TitleToken[], kind: K) {
     | undefined;
 }
 
-// The title with recognised tokens taken out.
 export function stripTokens(text: string, tokens: TitleToken[]) {
   let result = text;
   for (const token of [...tokens].sort((a, b) => b.start - a.start))

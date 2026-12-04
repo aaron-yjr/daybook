@@ -396,7 +396,6 @@
   padding: 0;
   font-size: inherit;
 }
-/* Google's "Sign in with Google" button: their colours, a 1px outline, the G at the start. */
 .google-button {
   display: inline-flex;
   align-items: center;
@@ -421,7 +420,6 @@
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
-/* Full width and the same height as the Google button, so the two stack as a pair. */
 :global(.button).guest-button {
   width: 100%;
   min-height: 44px;
@@ -457,7 +455,6 @@
 .mobile-fab {
   display: none;
 }
-/* Floats in the corner once the page has scrolled a screen down. */
 :global(.icon-button).back-to-top {
   position: fixed;
   right: 24px;
@@ -470,7 +467,6 @@
   background: var(--raised);
   color: var(--secondary);
   box-shadow: 0 6px 25px var(--popover-shadow);
-  /* Faint at rest, so it doesn't compete with the rows it floats over. */
   opacity: 0.6;
   animation: back-to-top-in 150ms var(--ease);
   transition:
@@ -603,7 +599,6 @@
     z-index: 30;
     transition: opacity 150ms var(--ease);
   }
-  /* Stacked above the add button. */
   :global(.icon-button).back-to-top {
     right: 26px;
     bottom: calc(22px + 52px + 14px + env(safe-area-inset-bottom));

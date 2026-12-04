@@ -1,5 +1,3 @@
-// Google's multi-colour "G". Its brand colours are fixed by Google's sign-in branding guidelines,
-// so they stay hard-coded instead of becoming theme tokens.
 export function GoogleMark({ size = 18 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" focusable="false">

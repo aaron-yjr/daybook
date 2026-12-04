@@ -24,12 +24,9 @@ export function AppSelect({
   onChange: (value: string) => void;
   icon: ReactNode;
   className?: string;
-  // Let the trigger take its colour from className, e.g. a priority tone.
   inheritColor?: boolean;
-  // A shorter label for the trigger than the selected option's menu label.
   triggerLabel?: string;
   triggerAriaLabel?: string;
-  // Lets the trigger borrow another component's look, e.g. a composer chip.
   triggerClassName?: string;
 }) {
   const id = useId();

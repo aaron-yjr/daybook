@@ -10,8 +10,6 @@
   box-shadow: 0 24px 80px var(--modal-shadow);
   overflow-y: auto;
 }
-/* Dialog.tsx drives data-state: closed → open → closing → closed. Entering is quick and
-   front-loaded; leaving is quicker still so the list is back in hand right away. */
 .app-dialog:not(.navigation-dialog) {
   opacity: 0;
   transform: translateY(6px) scale(0.97);
@@ -73,7 +71,6 @@
   transition: opacity 150ms var(--ease);
 }
 @media (max-width: 767px) {
-  /* A bottom sheet slides the whole way up instead of fading in place. */
   .app-dialog:not(.navigation-dialog) {
     width: 100%;
     max-width: 100%;
@@ -94,7 +91,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  /* The global reduced-motion rule doesn't reach ::backdrop. */
   .app-dialog::backdrop,
   .app-dialog[data-state="open"]::backdrop {
     transition: none;

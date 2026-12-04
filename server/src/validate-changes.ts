@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-// A full task row, as the frontend's mutations.ts produces it. Unlike TaskInput (what a client
-// may send to POST /tasks), every column is here, because the frontend owns ids and timestamps.
 const TaskRow = z.object({
     id: z.uuid(),
     title: z.string().trim().min(1),
@@ -26,8 +24,6 @@ const ProjectRow = z.object({
     name: z.string().trim().min(1)
 });
 
-// The body of POST /changes: the rows one frontend action inserted or changed, plus the ids of
-// projects it removed. The limits keep one request from holding the database for long.
 export const Changes = z.object({
     tasks: z.array(TaskRow).max(500),
     projects: z.array(ProjectRow).max(100),

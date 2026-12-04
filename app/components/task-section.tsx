@@ -22,7 +22,6 @@ export function TaskSection({
   onToggle: () => void;
   date?: string;
   overdue?: boolean;
-  // What an empty section says, and what its collapsed summary calls its tasks ("3 overdue").
   emptyText?: string;
   summaryNoun?: string;
   children: ReactNode;

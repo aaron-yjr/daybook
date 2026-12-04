@@ -29,23 +29,19 @@ export function useTasks() {
   const [data, setData] = useState<Snapshot>(emptySnapshot);
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState("");
-  // undefined while loading, null when nobody is signed in.
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const currentData = useRef(data);
   const canSave = useRef(false);
-  // Saves run one at a time, in order: an edit must never reach the server before its create.
   const saving = useRef<Promise<void>>(Promise.resolve());
-  // Deleted tasks stay in the snapshot as tombstones; the app only sees live ones.
   const tasks = useMemo(() => data.tasks.filter(isLive), [data.tasks]);
 
   useEffect(() => {
-    // Strict Mode runs effects twice in development; the first run's result is ignored.
     let cancelled = false;
     fetchMe()
       .then(async (me) => {
         if (cancelled) return;
         setUser(me);
-        if (!me) return; // the app shows the sign-in screen
+        if (!me) return;
         const loaded = await fetchSnapshot();
         if (cancelled) return;
         currentData.current = loaded;
@@ -70,7 +66,6 @@ export function useTasks() {
     };
   }, []);
 
-  // Applies a mutation's changed rows right away (optimistic), then sends them to the server.
   function commit(changes: Changes) {
     const next = mutations.applyChanges(currentData.current, changes);
     currentData.current = next;
@@ -81,7 +76,6 @@ export function useTasks() {
       .then(
         () => setStorageError(""),
         (error) => {
-          // The session expired or was signed out elsewhere: back to the sign-in screen.
           if (isSignedOut(error)) {
             canSave.current = false;
             setUser(null);
@@ -94,7 +88,6 @@ export function useTasks() {
       );
   }
 
-  // Throws if the server can't be reached, so the sign-in screen can say so.
   async function signInAsGuest() {
     const me = await apiSignInAsGuest();
     const loaded = await fetchSnapshot();
@@ -106,7 +99,6 @@ export function useTasks() {
   }
 
   async function signOut() {
-    // Let pending saves finish first, so sign-out doesn't cut one off.
     await saving.current;
     try {
       await apiSignOut();

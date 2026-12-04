@@ -27,7 +27,6 @@ export function useTheme() {
     try {
       localStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {
-      // Keep the current session usable when browser storage is unavailable.
     }
     window.dispatchEvent(new Event(THEME_EVENT));
   }

@@ -112,7 +112,6 @@
   flex-wrap: wrap;
   padding-bottom: 6px;
 }
-/* The subtask toggle sits on its own line, aligned with the title. */
 .subtask-bar {
   order: 3;
   flex-basis: 100%;
@@ -159,7 +158,6 @@
 .subtask-list[hidden] {
   display: none;
 }
-/* Decorative guide connecting the subtasks to their parent. */
 .subtask-list::before {
   content: "";
   position: absolute;

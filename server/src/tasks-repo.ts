@@ -2,9 +2,6 @@ import type { Task } from "@/app/lib/tasks";
 import { pool } from "./db";
 import type { TaskInput } from "./validate-task";
 
-// Every query here filters by user_id: a task that belongs to someone else behaves exactly
-// like one that doesn't exist (the routes answer 404, not 403).
-
 export async function listTasks(user_id: string): Promise<Task[]> {
     const {rows} = await pool.query<Task>(
         `SELECT *
@@ -88,7 +85,6 @@ export async function reopenTasks(id: string, user_id: string): Promise<Task | u
     try {
         await client.query("BEGIN");
 
-        // Reopen the task and the subtasks that were completed together with it (same completed_at).
         const { rows } = await client.query<Task>(`UPDATE tasks
                                            SET completed_at = null,
                                                updated_at   = now()
@@ -98,8 +94,6 @@ export async function reopenTasks(id: string, user_id: string): Promise<Task | u
                                              AND user_id = $2
                                            RETURNING *`, [id, user_id]);
 
-        // If the task is a subtask, reopen its parent too, because the parent isn't "all done" any more.
-        // No parent → the subquery is NULL → matches nothing. Its rows aren't needed.
         await client.query(`UPDATE tasks
                                            SET completed_at = null,
                                                updated_at   = now()

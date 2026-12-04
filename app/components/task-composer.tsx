@@ -46,7 +46,6 @@ import styles from "./task-composer.module.css";
 
 const PRIORITY_NAMES = { 1: "high", 2: "medium", 3: "low", 4: "lowest" } as const;
 
-// dayLabel, with the year when it isn't this year ("Tue, Oct 26, 2027").
 function dueLabel(value: string) {
   return value.slice(0, 4) === localDate().slice(0, 4)
     ? dayLabel(value)
@@ -66,23 +65,17 @@ export function TaskComposer({
   initial: TaskDraft;
   projects: Project[];
   editing?: boolean;
-  // A completed occurrence; its open copy owns the series, so it can't change the repeat.
   completed?: boolean;
-  // Set for a subtask, which takes its parent's project and never repeats.
   parentTitle?: string;
-  // A parent's current subtasks, edited here and saved with the task.
   subtasks?: SubtaskDraft[];
   onSave: (draft: TaskDraft, subtasks?: SubtaskDraft[]) => void;
   onCancel: () => void;
 }) {
   const [draft, setDraft] = useState(initial);
   const [error, setError] = useState("");
-  // Keys of title tokens the user kept as plain text. An edited title starts with its
-  // words already plain, so reopening "Review Monday notes" doesn't change anything.
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() =>
     editing ? new Set(parseTitle(initial.title, { projects }).map(tokenKey)) : new Set(),
   );
-  // A start date picked while a typed repeat phrase is active; the phrase keeps its rule.
   const [repeatStart, setRepeatStart] = useState<string | null>(null);
   const [customOpen, setCustomOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -102,7 +95,6 @@ export function TaskComposer({
     const input = titleRef.current;
     if (!input) return;
     input.focus();
-    // A prefilled title continues where it ends.
     input.setSelectionRange(input.value.length, input.value.length);
   }, []);
   useEffect(() => {
@@ -115,11 +107,7 @@ export function TaskComposer({
 
   const isSubtask = draft.parent_id !== null;
   const canRepeat = !completed && !isSubtask;
-  // Subtasks are one level deep, and a completed task's subtasks live in History.
   const showSubtasks = !isSubtask && !completed;
-  // Kinds a task can't take from its title. They're still matched, so "every mon" isn't
-  // read as a bare "mon", but never applied: a completed occurrence never gains a repeat,
-  // and a subtask has its parent's project and never repeats.
   const ignoredKinds: TokenKind[] = [
     ...(canRepeat ? [] : ["repeat" as const]),
     ...(isSubtask ? ["project" as const] : []),
@@ -132,7 +120,6 @@ export function TaskComposer({
   const repeatToken = tokenOf(tokens, "repeat");
   const projectToken = tokenOf(tokens, "project");
   const priorityToken = tokenOf(tokens, "priority");
-  // Words typed in the title win over the controls until they stop matching or are dismissed.
   const recurrence = repeatToken?.recurrence ?? draft.recurrence;
   const rawDueDate =
     (repeatToken && repeatStart) ||
@@ -154,7 +141,6 @@ export function TaskComposer({
     if (token.kind === "project") return `Project: ${token.name}`;
     return `Priority ${token.priority}, ${PRIORITY_NAMES[token.priority]}`;
   };
-  // Announce newly recognised words once typing pauses, not the whole summary each time.
   const tokenSummary = tokens.map((token) => `${tokenKey(token)}\t${describe(token)}`).join("\n");
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -172,7 +158,6 @@ export function TaskComposer({
     const keys = list.flatMap((token) => (token ? [tokenKey(token)] : []));
     if (keys.length) setDismissed((current) => new Set([...current, ...keys]));
   };
-  // Backspace or a chip's ✕: the words stay in the title as plain text.
   const keepAsText = (token: TitleToken) => {
     dismissTokens(token);
     setAnnouncement(
@@ -186,7 +171,6 @@ export function TaskComposer({
       dismissTokens(dateToken, repeatToken);
       return;
     }
-    // Picking a start date keeps a repeat rule; it only replaces a typed date.
     if (repeatToken) setRepeatStart(value);
     else update({ due_date: value });
     dismissTokens(dateToken);
@@ -204,7 +188,6 @@ export function TaskComposer({
     value: recurrenceKey(rule),
     label: recurrenceLabel(rule, dueDate, "long"),
   }));
-  // "Every Mon" on a Monday due date is the plain weekly preset.
   const repeatValue =
     recurrence?.unit === "week" &&
     recurrence.interval === 1 &&
@@ -264,7 +247,6 @@ export function TaskComposer({
                   description: line.description.trim(),
                   done: line.done,
                 })),
-                // Text typed but not yet entered still counts.
                 ...(pendingSubtask.trim()
                   ? [{ title: pendingSubtask.trim(), description: "", done: false }]
                   : []),
@@ -276,7 +258,6 @@ export function TaskComposer({
         if (event.key !== "Escape") return;
         event.stopPropagation();
         if (helpOpen) {
-          // Close only the shortcuts panel, not the dialog.
           event.preventDefault();
           setHelpOpen(false);
           helpRef.current?.focus();
@@ -342,7 +323,6 @@ export function TaskComposer({
               const title = event.target.value;
               const next = parseTitle(title, { projects });
               const nextKeys = new Set(next.map(tokenKey));
-              // Forget dismissals for words that are gone, so retyping them parses again.
               setDismissed((current) => {
                 const kept = [...current].filter((key) => nextKeys.has(key));
                 return kept.length === current.size ? current : new Set(kept);
