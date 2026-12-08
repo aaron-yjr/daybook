@@ -2,7 +2,12 @@
 
 A fast, keyboard-friendly task manager, with a backend built from scratch: Next.js, Express, PostgreSQL and Google sign-in.
 
-**Live demo:** _coming soon_ · click **Try as guest** to look around without signing up.
+**Live demo:** [daybook-ayjr.vercel.app](https://daybook-ayjr.vercel.app) · click **Try as guest** to look around without signing up (guest data is deleted after 7 days).
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/today-light.png">
+  <img alt="Daybook's Today view: tasks due today with projects, priorities and a repeating task" src="docs/screenshots/today-dark.png">
+</picture>
 
 ## Highlights
 
@@ -11,7 +16,8 @@ A fast, keyboard-friendly task manager, with a backend built from scratch: Next.
 - **Optimistic UI with one sync endpoint:** changes show instantly and are saved in order through a single transactional `POST /changes`; failed saves fall back to what the server has
 - **PostgreSQL with hand-written SQL:** parameterized queries, transactions, upserts and numbered migrations, without an ORM
 - **Guest mode:** a private sandbox with sample data, rate-limited and cleaned up after 7 days
-- **285 tests:** frontend logic, plus the API against a real test database
+- **Abuse limits:** guest sign-ins are limited per IP and saves per user, so one client can't flood the database
+- **286 tests:** frontend logic, plus the API against a real test database
 
 ## Stack
 
@@ -19,6 +25,7 @@ A fast, keyboard-friendly task manager, with a backend built from scratch: Next.
 - **Backend:** Node.js, Express 5, PostgreSQL 17, zod
 - **Auth:** Google OAuth 2.0 (PKCE), cookie sessions
 - **Testing:** Vitest, supertest
+- **Hosting:** Vercel (frontend), Railway (API and PostgreSQL)
 - **Tooling:** Docker Compose, ESLint
 
 ## Why I built it
@@ -32,6 +39,11 @@ I'm a frontend developer, and I wanted to understand what happens on the other s
 - **Recurring tasks and subtasks**, undo from a toast, and accent-insensitive search with highlights
 - **Shortcuts:** `q` to add a task, `/` to search
 - **Dark and light themes**, keyboard and screen-reader friendly
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/quick-add-light.png">
+  <img alt="Quick add: typing 'Pay rent tomorrow p1 #home every month' fills in the date, priority, project and repeat rule" src="docs/screenshots/quick-add-dark.png" width="560">
+</picture>
 
 <details>
 <summary><strong>How it works</strong></summary>
@@ -61,6 +73,16 @@ users ─┬─< sessions
 ```
 
 Schema changes are numbered SQL files in `server/migrations/`, applied in order by a small runner that records what has run and wraps each file in a transaction.
+
+### Deployment
+
+```
+browser → Vercel (Next.js) ── /api/* rewrite ──→ Railway (Express) → Railway PostgreSQL
+```
+
+The frontend and the API live on different domains (`vercel.app` and `railway.app`), which browsers treat as different sites, so a `SameSite=Lax` session cookie set by the API would never be sent with the app's requests. Instead, Next.js rewrites `/api/*` to the Railway service: the browser only ever talks to the Vercel domain, the cookie stays first-party, and no cross-origin requests are made (the API's CORS headers only matter if you call it directly). The Google callback goes through the same proxy.
+
+Express runs as one long-lived process rather than serverless functions, because the guest cleanup timer, the in-memory rate limits and the database pool all need it. It trusts the two proxies in front of it (`TRUST_PROXY_HOPS=2`), so rate limits see the visitor's IP rather than Vercel's. Each push to `main` redeploys both sides, and Railway runs pending migrations before starting the new version.
 
 </details>
 
