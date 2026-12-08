@@ -3,6 +3,7 @@
   color-scheme: dark;
   --background: #191a1b;
   --panel: #0f1011;
+  --skeleton-shimmer: rgba(255, 255, 255, 0.04);
   --raised: #1f2023;
   --hover: #1f2023;
   --foreground: #f2f3f5;
@@ -93,6 +94,7 @@
   color-scheme: light;
   --background: #f0f1f2;
   --panel: #ffffff;
+  --skeleton-shimmer: rgba(8, 9, 10, 0.04);
   --raised: #ffffff;
   --hover: #e8e9eb;
   --foreground: #08090a;

@@ -50,6 +50,7 @@ import {
 import { useTasks } from "../lib/use-tasks";
 import { isRateLimited, SIGN_IN_URL } from "../lib/api";
 import { GoogleMark } from "./google-mark";
+import { Spinner } from "./spinner";
 import type { ToggleUndo } from "../lib/mutations";
 import { matchesSearch, searchTerms } from "../lib/search";
 import { TaskSearch } from "./task-search";
@@ -88,7 +89,10 @@ const blankDraft = (): TaskDraft => ({
 
 export default function TaskApp() {
   const store = useTasks();
-  const [guest, setGuest] = useState<"idle" | "pending" | "failed" | "limited">("idle");
+  const [signIn, setSignIn] = useState<
+    "idle" | "google" | "guest" | "retry" | "failed" | "limited"
+  >("idle");
+  const signingIn = signIn === "google" || signIn === "guest" || signIn === "retry";
   const [view, setView] = useState<View>("today");
   const [today, setToday] = useState("");
   const [drawer, setDrawer] = useState(false);
@@ -96,6 +100,14 @@ export default function TaskApp() {
   const [projectsExpanded, setProjectsExpanded] = useState(true);
   const reopenNavigation = useRef<HTMLButtonElement>(null);
   const desktopNavigation = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const resetAfterBack = (event: PageTransitionEvent) => {
+      if (event.persisted) setSignIn("idle");
+    };
+    window.addEventListener("pageshow", resetAfterBack);
+    return () => window.removeEventListener("pageshow", resetAfterBack);
+  }, []);
 
   useEffect(() => {
     if (!sidebarOpen) reopenNavigation.current?.focus({ preventScroll: true });
@@ -669,27 +681,71 @@ export default function TaskApp() {
             </span>
           </h1>
           <p>Sign in to see your tasks.</p>
-          <a className={styles["google-button"]} href={SIGN_IN_URL}>
+          {store.unreachable && (
+            <div className={styles["sign-in-alert"]}>
+              <p role="alert">Couldn&apos;t reach the server, so Daybook can&apos;t check whether you&apos;re signed in.</p>
+              <button
+                type="button"
+                className="button secondary"
+                aria-disabled={signingIn || undefined}
+                data-pending={signIn === "retry" || undefined}
+                onClick={() => {
+                  if (signingIn) return;
+                  setSignIn("retry");
+                  store.retryConnection().finally(() => setSignIn("idle"));
+                }}
+              >
+                {signIn === "retry" && <Spinner size={14} />}
+                {signIn === "retry" ? "Trying again…" : "Try again"}
+              </button>
+            </div>
+          )}
+          <a
+            className={styles["google-button"]}
+            href={SIGN_IN_URL}
+            aria-disabled={signingIn || undefined}
+            data-pending={signIn === "google" || undefined}
+            onClick={(event) => {
+              if (signingIn) {
+                event.preventDefault();
+                return;
+              }
+              setSignIn("google");
+            }}
+          >
             <GoogleMark />
-            Sign in with Google
+            {signIn === "google" ? "Redirecting to Google…" : "Sign in with Google"}
+            {signIn === "google" && <Spinner />}
           </a>
           <button
             type="button"
             className={`button secondary ${styles["guest-button"]}`}
-            disabled={guest === "pending"}
+            aria-disabled={signingIn || undefined}
+            data-pending={signIn === "guest" || undefined}
             onClick={() => {
-              setGuest("pending");
+              if (signingIn) return;
+              setSignIn("guest");
               store.signInAsGuest().then(
-                () => setGuest("idle"),
-                (error) => setGuest(isRateLimited(error) ? "limited" : "failed"),
+                () => setSignIn("idle"),
+                (error) => setSignIn(isRateLimited(error) ? "limited" : "failed"),
               );
             }}
           >
-            {guest === "pending" ? "Setting up…" : "Try as guest"}
+            {signIn === "guest" && <Spinner />}
+            {signIn === "guest" ? "Setting up your workspace…" : "Try as guest"}
           </button>
-          {(guest === "failed" || guest === "limited") && (
+          <p role="status" className="sr-only">
+            {signIn === "google"
+              ? "Redirecting to Google"
+              : signIn === "guest"
+                ? "Setting up your guest workspace"
+                : signIn === "retry"
+                  ? "Trying to reach the server"
+                  : ""}
+          </p>
+          {(signIn === "failed" || signIn === "limited") && (
             <p role="alert" className={styles["sign-in-error"]}>
-              {guest === "limited"
+              {signIn === "limited"
                 ? "Too many guest sign-ins from this network. Try again later."
                 : "Couldn't reach the server. Try again in a moment."}
             </p>
@@ -750,10 +806,12 @@ export default function TaskApp() {
             <span className={styles["breadcrumb-current"]}>{title}</span>
           </div>
           <div className={styles["header-actions"]}>
-            <span className={styles["topbar-right"]}>
-              <span className={styles["status-dot"]} />
-              {store.user ? (store.user.name ?? store.user.email) : "Personal workspace"}
-            </span>
+            {store.user && (
+              <span className={styles["topbar-right"]}>
+                <span className={styles["status-dot"]} />
+                {store.user.name ?? store.user.email}
+              </span>
+            )}
             <ThemeToggle />
             {store.user && (
               <button

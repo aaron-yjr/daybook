@@ -39,36 +39,47 @@ export function useTasks() {
   const rateLimited = useRef(false);
   const tasks = useMemo(() => data.tasks.filter(isLive), [data.tasks]);
 
+  const [unreachable, setUnreachable] = useState(false);
+
+  async function load(cancelled: () => boolean) {
+    let me: User | null | undefined;
+    try {
+      me = await fetchMe();
+      if (cancelled()) return;
+      setUnreachable(false);
+      setUser(me);
+      if (!me) return;
+      const loaded = await fetchSnapshot();
+      if (cancelled()) return;
+      currentData.current = loaded;
+      setData(loaded);
+      canSave.current = true;
+    } catch (error) {
+      if (cancelled()) return;
+      if (me === undefined || isSignedOut(error)) {
+        setUser(null);
+        setUnreachable(!isSignedOut(error));
+        return;
+      }
+      setStorageError(
+        "Daybook couldn't load your tasks from the server. You can work in this temporary session, but nothing will be saved.",
+      );
+    } finally {
+      if (!cancelled()) setReady(true);
+    }
+  }
+
   useEffect(() => {
     let cancelled = false;
-    fetchMe()
-      .then(async (me) => {
-        if (cancelled) return;
-        setUser(me);
-        if (!me) return;
-        const loaded = await fetchSnapshot();
-        if (cancelled) return;
-        currentData.current = loaded;
-        setData(loaded);
-        canSave.current = true;
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        if (isSignedOut(error)) {
-          setUser(null);
-          return;
-        }
-        setStorageError(
-          "Daybook couldn't reach the server, so your tasks couldn't be loaded. You can work in this temporary session, but nothing will be saved.",
-        );
-      })
-      .finally(() => {
-        if (!cancelled) setReady(true);
-      });
+    queueMicrotask(() => load(() => cancelled));
     return () => {
       cancelled = true;
     };
   }, []);
+
+  function retryConnection() {
+    return load(() => false);
+  }
 
   function commit(changes: Changes) {
     const next = mutations.applyChanges(currentData.current, changes);
@@ -126,6 +137,7 @@ export function useTasks() {
     canSave.current = true;
     saveFailed.current = false;
     setStorageError("");
+    setUnreachable(false);
     setUser(me);
   }
 
@@ -192,6 +204,8 @@ export function useTasks() {
     tasks,
     ready,
     user,
+    unreachable,
+    retryConnection,
     signInAsGuest,
     signOut,
     storageError,
