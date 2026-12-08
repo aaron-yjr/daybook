@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchMe,
   fetchSnapshot,
+  isRateLimited,
   isSignedOut,
   sendChanges,
   signInAsGuest as apiSignInAsGuest,
@@ -35,6 +36,7 @@ export function useTasks() {
   const saving = useRef<Promise<void>>(Promise.resolve());
   const pending = useRef(0);
   const saveFailed = useRef(false);
+  const rateLimited = useRef(false);
   const tasks = useMemo(() => data.tasks.filter(isLive), [data.tasks]);
 
   useEffect(() => {
@@ -87,6 +89,7 @@ export function useTasks() {
             return;
           }
           saveFailed.current = true;
+          if (isRateLimited(error)) rateLimited.current = true;
           setStorageError(
             "Daybook couldn't save your latest changes to the server. They're still here, but may be lost when you reload.",
           );
@@ -106,8 +109,11 @@ export function useTasks() {
       currentData.current = loaded;
       setData(loaded);
       setStorageError(
-        "Daybook couldn't save some changes, so it went back to what's saved on the server.",
+        rateLimited.current
+          ? "You're making changes faster than Daybook can save them, so it went back to what's saved on the server. Wait a minute and try again."
+          : "Daybook couldn't save some changes, so it went back to what's saved on the server.",
       );
+      rateLimited.current = false;
     } catch {
     }
   }

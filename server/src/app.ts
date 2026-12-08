@@ -16,10 +16,13 @@ import { applyChanges, listProjects } from "./changes-repo";
 import { Changes } from "./validate-changes";
 import { authRouter, SESSION_COOKIE } from "./auth";
 import cookieParser from "cookie-parser";
+import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { getSessionUser } from "@/server/src/users-repo";
 
 export const app = express();
+
+app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS ?? 1));
 
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN ?? "http://localhost:3000";
 app.use((req, res, next) => {
@@ -57,7 +60,18 @@ app.get("/projects", async (req, res) => {
     send(res, await listProjects(res.locals.user.id));
 });
 
-app.post("/changes", async (req, res) => {
+const changesLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: Number(process.env.CHANGES_PER_MINUTE ?? 30),
+    keyGenerator: (req, res) => res.locals.user.id,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (req, res, next) => {
+        next(new HttpError(429, "Too many saves. Wait a minute and try again."));
+    },
+});
+
+app.post("/changes", changesLimiter, async (req, res) => {
     const changes = parseBody(Changes, req.body);
     await applyChanges(changes, res.locals.user.id);
     res.sendStatus(204);

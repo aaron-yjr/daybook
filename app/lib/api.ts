@@ -1,7 +1,7 @@
 import type { Changes } from "./mutations";
 import { parseSnapshot, type Project, type Snapshot, type Task } from "./tasks";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const API_URL = "/api";
 
 export const SIGN_IN_URL = `${API_URL}/auth/google`;
 
